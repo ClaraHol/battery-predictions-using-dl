@@ -93,17 +93,10 @@ plt.close(fig)
 
 
 selected_cell_ids = [
-<<<<<<< HEAD
     "tum_BW-VTC-401",
     "tum_BW-VTC-288",
     "tum_BW-VTC-365",
     "tum_BW-VTC-362",
-=======
-    "tum_BW-VTC-280",
-    "tum_BW-VTC-282",
-    "tum_BW-VTC-283",
-    "tum_BW-VTC-284",
->>>>>>> 736ca64084c1619827cc3bbfa4640445e4937c94
 ]
 
 fig, axes = plt.subplots(2, 2, figsize=(12, 8))

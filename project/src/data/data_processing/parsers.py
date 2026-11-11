@@ -159,6 +159,8 @@ def parse_samsung25r_filename(filename: str):
         raise ValueError(f"Filename '{filename}' doesn't match expected CYX-Y_Z-#N pattern")
     temp_C = float(m.group("temp"))
     charge_c = float(m.group("charge").replace("_", "."))
+    if charge_c == 5:
+        charge_c = 0.5
     discharge_c = float(m.group("discharge").replace("_", "."))
     return temp_C, charge_c, discharge_c
 

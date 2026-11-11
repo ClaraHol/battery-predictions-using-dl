@@ -17,9 +17,11 @@ import joblib
 
 
 
-INTERPRETER = "sbi"
-DATA_ROOT = Path(f"/work3/s214728/battery-predictions/models/inference_results/")
-METADATA_ROOT = Path("/work3/claho/battery_datasets/processed")
+INTERPRETER = "paper"
+DATA_ROOT_anton = Path(f"/work3/s214728/battery-predictions/models/inference_results/")
+DATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
+METADATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
+
 OUT_DIR = Path(f"work3/claho/battery_models/oracle/{INTERPRETER.lower()}/")
 
 
@@ -62,7 +64,7 @@ def load_feature_data(filename: str = "experimental_inference.csv"):
     assert efc50.index.is_unique, "Duplicate cell IDs at EFC 50"
 
     # Only extract the physical features not normalized features
-    feature_columns = [f for f in efc0.columns if "feature" in f]
+    feature_columns = [f for f in efc0.columns if "physical" in f]
 
     # Keep only numerical features
     features = efc0[feature_columns].select_dtypes(include="number").columns
@@ -75,8 +77,8 @@ def load_feature_data(filename: str = "experimental_inference.csv"):
 
     # Differences
     diff = (
-        efc50.loc[common_ids, features]
-        - efc0.loc[common_ids, features]
+        np.abs(efc50.loc[common_ids, features]
+        - efc0.loc[common_ids, features])
     ).add_suffix("_diff")
 
     # Combine
@@ -207,11 +209,11 @@ def train_oracle(metadata_train: pd.DataFrame,
     
     feature_columns = feature_data_train.columns.drop("cell_id").tolist()
 
-    scaler_features = StandardScaler()
-    scaler_features.fit(train_data[feature_columns])
+    #scaler_features = StandardScaler()
+    #scaler_features.fit(train_data[feature_columns])
 
-    train_data[feature_columns] = scaler_features.transform(train_data[feature_columns])
-    test_data[feature_columns] = scaler_features.transform(test_data[feature_columns])
+    #train_data[feature_columns] = scaler_features.transform(train_data[feature_columns])
+    #test_data[feature_columns] = scaler_features.transform(test_data[feature_columns])
 
     model_parameters_train = []
     meta_inputs_train = []
@@ -219,7 +221,7 @@ def train_oracle(metadata_train: pd.DataFrame,
     for group_id, group in train_data.groupby("group_id"):
 
         train_features = group[feature_columns].to_numpy(dtype=float)
-        train_target = np.log(group["cycle_life"].to_numpy(dtype=float))
+        train_target = group["cycle_life"].to_numpy(dtype=float)
 
         if len(group) < 2:
             raise ValueError(
@@ -242,9 +244,8 @@ def train_oracle(metadata_train: pd.DataFrame,
             k=k_value
         )
 
-        train_features = selector.fit_transform(
-            train_features, train_target
-        )
+
+        train_features = selector.fit_transform(train_features, train_target)
 
 
         # Important: retain original feature dimensions
@@ -326,7 +327,7 @@ def train_oracle(metadata_train: pd.DataFrame,
         np.sum(X_test_features * coefficients, axis=1)
         + intercepts
     )
-    prediction = np.exp(prediction)
+    prediction = np.abs(prediction)
 
     df_eval = test_data[["cell_id", "group_id", "cycle_life"]].copy()
     df_eval["prediction"] = prediction
@@ -345,7 +346,7 @@ def train_oracle(metadata_train: pd.DataFrame,
         # ---------------------------------------------------------------------------
         # Visualizations
         # ---------------------------------------------------------------------------
-        plot_mape(df_eval, mape, out_name = f"project/reports/figures/oracle/oracle_training_{INTERPRETER.lower()}.png")
+        plot_mape(df_eval, mape, out_name = f"project/reports/figures/oracle/oracle_training_{INTERPRETER.lower()}_new.png")
 
     
     
@@ -378,7 +379,7 @@ def train_simple_oracle(data, feature_columns):
     mape, group_mape, df_eval, df_group = compute_mape(df_eval)
 
 
-    plot_mape(df_eval, mape, out_name=f"project/reports/figures/simple_oracle/mape_{INTERPRETER.lower()}.png")
+    plot_mape(df_eval, mape, out_name=f"project/reports/figures/simple_oracle/mape_{INTERPRETER.lower()}_new.png")
     #plot_mape(df_group, group_mape, out_name=f"project/reports/figures/oracle/simple_oracle_group_mape_{INTERPRETER.lower()}.png")
 
     data["ape"] = (
@@ -394,11 +395,11 @@ def train_simple_oracle(data, feature_columns):
     print(f"Mean: {group_mape.mean()}")
 
     overall_mape = data["ape"].mean()
+    leave_out_group = 3
+    group1_mape = data.loc[data["group_id"] == leave_out_group, "ape"].mean()
 
-    group1_mape = data.loc[data["group_id"] == 8, "ape"].mean()
-
-    without_group1 = data.loc[data["group_id"] != 8, "ape"].mean()
-    group1 =  data.loc[data["group_id"] == 8]
+    without_group1 = data.loc[data["group_id"] != leave_out_group, "ape"].mean()
+    group1 =  data.loc[data["group_id"] == leave_out_group]
     group1_features = group1[feature_columns]
 
     knn_analysis(group1, group1_features)
@@ -489,8 +490,8 @@ def main():
 
     # Load only once; the original metadata_test is not used for CV.
     metadata_train, _ = load_metadata()
-    feature_data = load_feature_data(f"experimental_inference_{INTERPRETER}.csv")
-
+    feature_data = load_feature_data(f"experimental_inference.csv")
+    print(f"{feature_data=}")
     data = metadata_train.merge(feature_data, on="cell_id", how="inner", validate="one_to_one").reset_index(drop=True)
 
     group_stats = (
@@ -515,11 +516,31 @@ def main():
     group_stats["cv"] = (group_stats["std_life"] /group_stats["mean_life"])
 
     print(group_stats.sort_values("cv", ascending=False))
- 
+
+    # Select one test cell per operational group
+    test = data.groupby("group_id").sample(
+        n=2,
+        random_state=0
+    )
+
+    # Remaining cells for training
+    data = data.drop(test.index)
+
+    # Separate metadata and features
     meta_columns = ["cell_id", "group_id", "temp", "Chrg-rate", "Dchrg-rate", "cycle_life"]
+    metadata_train = data[meta_columns].copy()
+    metadata_test = test[meta_columns].copy()
+
     feature_columns = [col for col in feature_data.columns if col != "cell_id"]
 
-    loo_validation(data, meta_columns, feature_columns)
+    feature_data_train = data[["cell_id"] + feature_columns].copy()
+    feature_data_test = test[["cell_id"] + feature_columns].copy()
+ 
+    
+    feature_columns = [col for col in feature_data.columns if col != "cell_id"]
+
+    #loo_validation(data, meta_columns, feature_columns)
+    train_oracle(metadata_train, feature_data_train, metadata_test, feature_data_test, rand_state=42)
     train_simple_oracle(data, feature_columns)
 
     return 

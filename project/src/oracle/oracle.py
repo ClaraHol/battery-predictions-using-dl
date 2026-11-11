@@ -14,8 +14,9 @@ import joblib
 
 
 INTERPRETER = "mlp"
-DATA_ROOT = Path(f"/work3/s214728/battery-predictions/models/inference_results/")
-METADATA_ROOT = Path("/work3/claho/battery_datasets/processed")
+DATA_ROOT_anton = Path(f"/work3/s214728/battery-predictions/models/inference_results/")
+DATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
+METADATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
 OUT_DIR = Path(f"work3/claho/battery_models/oracle/{INTERPRETER.lower()}/")
 
 
@@ -318,13 +319,7 @@ def main():
     Training loop for the oracle
     """
 
-    
     mlp_filname = "experimental_inference_mlp.csv"
-
-
-
-
-
     # 1. Load the data
     metadata_train, metadata_test = load_metadata()
     if INTERPRETER == "SBI":
@@ -366,30 +361,13 @@ def main():
     metadata_train = train[meta_columns].copy()
     metadata_test = test[meta_columns].copy()
 
-    feature_columns = [
-        col for col in feature_data.columns
-        if col != "cell_id"
-    ]
+    feature_columns = [col for col in feature_data.columns if col != "cell_id"]
 
     feature_data_train = train[["cell_id"] + feature_columns].copy()
     feature_data_test = test[["cell_id"] + feature_columns].copy()
 
-    #print(f"{metadata_train.shape=}")
-    #print(f"{metadata_test.shape=}")
-
-    #print(f"{feature_data_train.shape=}")
-    #print(f"{feature_data_test.shape=}")
-    
-
-
     # 2. Run the training loop
-    train_oracle(metadata_train,
-                feature_data_train, 
-                metadata_test, 
-                feature_data_test
-                )
-
-
+    train_oracle(metadata_train, feature_data_train, metadata_test, feature_data_test)
     return 
 
 if __name__ == "__main__":
