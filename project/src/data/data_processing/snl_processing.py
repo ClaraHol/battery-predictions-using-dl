@@ -68,6 +68,41 @@ def find_capacity_checks(cell_df: pd.DataFrame, nominal_capacity_Ah: float,
  
     return checks, df
 
+def get_full_dod_capacity_checks(
+    cell_df: pd.DataFrame,
+    nominal_capacity_Ah: float,
+    outlier_fraction_of_nominal: float = 1.2,
+) -> pd.DataFrame:
+    """
+    For 100% DOD cycling, each normal cycle is itself a full-capacity
+    observation, so no separate capacity-check detection is required.
+    """
+
+    df = cell_df.sort_values("cycle_number").reset_index(drop=True).copy()
+
+    df = calculate_efc(df, q_nom=nominal_capacity_Ah, cell_id="snl")
+
+    # Remove obviously invalid / implausibly high discharge capacities.
+    valid = (
+        df["discharge_capacity_Ah"].notna()
+        & (df["discharge_capacity_Ah"] > 0)
+        & (
+            df["discharge_capacity_Ah"]
+            <= outlier_fraction_of_nominal * nominal_capacity_Ah
+        )
+    )
+
+    checks = df.loc[valid, ["cycle_number", "discharge_capacity_Ah", "EFC"]].copy()
+    checks = checks.rename(columns={"discharge_capacity_Ah": "capacity_Ah"})
+    
+    checks["capacity_check_id"] = np.arange(len(checks))
+    checks["first_cycle"] = checks["cycle_number"]
+    checks["last_cycle"] = checks["cycle_number"]
+    checks["n_cycles"] = 1
+    checks["n_outliers_excluded"] = 0
+
+    return checks
+
 def extract_efc_early(info, efcs, target, cell_id):
 
     cycle_numbers = np.asarray(info["cycle_number"])

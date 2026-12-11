@@ -68,13 +68,11 @@ def round_to_grid(value, grid):
 def compute_cycle_life(discharge_capacity_by_cycle: pd.Series) -> int:
     """
     discharge_capacity_by_cycle: index = cycle_number, value = that cycle's
-    end-of-discharge capacity (Ah), for RPT/checkup cycles ideally, but a
-    per-cycle max discharge capacity works too for continuously-cycled data.
+    end-of-discharge capacity (Ah)
 
     Returns the first cycle number at which capacity drops to
     EOL_FRACTION_OF_INITIAL of the initial capacity, or the last recorded
-    cycle number if the cell never crosses that threshold (censored data -
-    caller should treat this as a lower bound, not a confirmed cycle life).
+    cycle number if the cell never crosses that threshold.
     """
     s = discharge_capacity_by_cycle.dropna().sort_index()
     if len(s) == 0:
@@ -109,19 +107,6 @@ def compute_cc_c_rate(df: pd.DataFrame, nominal_capacity_Ah: float, direction: s
     """
     Estimates the constant-current (CC) C-rate a cell was cycled at, for
     direction 'charge' or 'discharge'.
- 
-    Replaces the plain mean-of-|current| in compute_c_rate() for per-cycle
-    cycling data. That mean was biased LOW: every charge/discharge ends in
-    a constant-voltage taper where current decays toward zero and rows are
-    logged frequently, so taper samples dragged the average far below the
-    real CC level (reported 0.5C for cells whose filenames say 1.5C).
- 
-    Method: within each cycle, build a TIME-WEIGHTED histogram of current
-    magnitude (bins of 2% of nominal capacity, weighted by the time each
-    sample covers, gaps clipped to 10 min) and take the heaviest bin - the
-    CC plateau, where the cell spends the most time at one current. Then
-    take the median of that value across cycles, so a few check-up cycles
-    at a different rate don't move the answer.
  
     Returns 0.0 if no usable samples in that direction.
     """
@@ -166,6 +151,8 @@ def compute_cycle_life_efc(
 
     # EFC for each retained cycle
     efc = efc_by_cycle.reindex(s.index)
+    print(s)
+    print(efc)
 
     if efc.isna().any():
         raise ValueError("efc_by_cycle is missing entries for some full cycles")
