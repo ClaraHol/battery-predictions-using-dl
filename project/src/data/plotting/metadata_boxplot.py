@@ -5,7 +5,7 @@ import ast
 import numpy as np
 
 DATA_ROOT = Path("/work3/claho/battery_datasets/processed/")
-OUTPUT_DIR = Path("project/reports/figures/public_cells")
+OUTPUT_DIR = Path("project/reports/figures/all_cells")
 metadata_path = "metadata_combined.csv"
 metadata = pd.read_csv(DATA_ROOT/ metadata_path, converters={"operational_cluster": ast.literal_eval})
 #metadata = metadata[metadata["cycle_life_censored"] == False]
@@ -36,5 +36,7 @@ ax[1,0].set_title("Charge C-Rate")
 ax[1,1].boxplot(dchrg_rates.values(), tick_labels = dchrg_rates.keys())
 ax[1,1].set_title("Discharge C-Rate")
 plt.tight_layout()
+
+OUTPUT_DIR.parent.mkdir(parents=True, exist_ok=True)
 plt.savefig(OUTPUT_DIR/"metadata_boxplot")
 

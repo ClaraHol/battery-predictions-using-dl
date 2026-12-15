@@ -42,8 +42,8 @@ OUTPUT = (
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 N_SAMPLES = 5000
 
-EARLY_DATA_FILE = DATA_DIR / "public_charging_curve_early_all.csv"
-LATE_DATA_FILE = DATA_DIR / "public_charging_curve_late_all.csv"
+EARLY_DATA_FILE = DATA_DIR / "all_efc0_curves.csv"
+LATE_DATA_FILE = DATA_DIR / "all_efc50_curves.csv"
 
 SOURCE_TO_CHEMISTRY = {
     "tongji_": "25R",
@@ -52,6 +52,9 @@ SOURCE_TO_CHEMISTRY = {
     "snl_lfp": "M1A",
     "snl_nmc": "HG2",
     "elt_": "MJ1",
+    "pa_": "PA",
+    "pbc_": "PBC",
+    "pd_": "PD"
 }
 
 INFERENCE_DIRECTION = {
@@ -61,6 +64,9 @@ INFERENCE_DIRECTION = {
     "MJ1": "discharge",
     "VTC5A": "discharge",
     "VTC6": "discharge",
+    "PA": "discharge",
+    "PBC": "discharge",
+    "PD": "discharge"
 }
 
 EXPECTED_LOG10_PARAMETERS = {"D_s_n", "D_s_p", "k_n", "k_p", "R_f"}

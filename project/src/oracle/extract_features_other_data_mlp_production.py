@@ -1,8 +1,8 @@
 """Extract EFC0/EFC50 features from the legacy public-CSV pipeline using production MLPs.
 
 This keeps the original input data pipeline:
-    /work3/claho/battery_datasets/processed/public_charging_curve_early_all.csv
-    /work3/claho/battery_datasets/processed/public_charging_curve_late_all.csv
+    /work3/claho/battery_datasets/processed/all_efc0_curves.csv
+    /work3/claho/battery_datasets/processed/all_efc50_curves.csv
 
 but updates inference to the 50k production models. In particular:
 - loads models/MLP_models/production/<CHEM>/mlp_<CHEM>_production.pt;
@@ -45,8 +45,8 @@ OUTPUT = (
 )
 DEVICE = torch.device("cpu")
 
-EARLY_DATA_FILE = DATA_DIR / "public_charging_curve_early_all.csv"
-LATE_DATA_FILE = DATA_DIR / "public_charging_curve_late_all.csv"
+EARLY_DATA_FILE = DATA_DIR / "all_efc0_curves.csv"
+LATE_DATA_FILE = DATA_DIR / "all_efc50_curves.csv"
 
 SOURCE_TO_CHEMISTRY = {
     "snl_lfp_": "M1A",
@@ -55,6 +55,9 @@ SOURCE_TO_CHEMISTRY = {
     "tum_": "VTC5A",
     "cmu_": "VTC6",
     "elt_": "MJ1",
+    "pa_": "PA",
+    "pbc_": "PBC",
+    "pd_": "PD"
 }
 
 INFERENCE_DIRECTION = {
@@ -64,6 +67,9 @@ INFERENCE_DIRECTION = {
     "MJ1": "discharge",
     "VTC5A": "discharge",
     "VTC6": "discharge",
+    "PA": "discharge",
+    "PBC": "discharge",
+    "PD": "discharge"
 }
 
 EXPECTED_LOG10_PARAMETERS = {"D_s_n", "D_s_p", "k_n", "k_p", "R_f"}
