@@ -17,7 +17,7 @@ import joblib
 
 
 
-INTERPRETER = "paper"
+INTERPRETER = "sbi"
 DATA_ROOT_anton = Path(f"/work3/s214728/battery-predictions/models/inference_results/")
 DATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
 METADATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
@@ -76,10 +76,7 @@ def load_feature_data(filename: str = "experimental_inference.csv"):
     out = efc0.loc[common_ids, features].copy()
 
     # Differences
-    diff = (
-        np.abs(efc50.loc[common_ids, features]
-        - efc0.loc[common_ids, features])
-    ).add_suffix("_diff")
+    diff = np.abs(efc50.loc[common_ids, features] - efc0.loc[common_ids, features]).add_suffix("_diff")
 
     # Combine
     out = pd.concat([out, diff], axis=1).reset_index()
@@ -139,18 +136,8 @@ def knn_analysis(group, group_features):
 
     neighbor_analysis = pd.DataFrame(rows)
 
-    print(
-        neighbor_analysis.sort_values(
-            "feature_distance"
-        ).to_string(index=False)
-    )
-
-
-    print(
-        group[
-            ["cell_id", "cycle_life", "prediction", "ape"]
-        ].sort_values("ape", ascending=False)
-    )
+    print(neighbor_analysis.sort_values("feature_distance").to_string(index=False))
+    print(group[["cell_id", "cycle_life", "prediction", "ape"]].sort_values("ape", ascending=False))
     return
 
 def compute_mape(df_eval, remove_outliers = False):
@@ -354,6 +341,7 @@ def train_oracle(metadata_train: pd.DataFrame,
     return mape, group_mape
 
 def train_simple_oracle(data, feature_columns):
+    print("\n========================= Training simple oracle ===============================")
     
     X = data[feature_columns +["temp", "Chrg-rate", "Dchrg-rate"]].to_numpy()
     y = data["cycle_life"].to_numpy()
@@ -391,7 +379,7 @@ def train_simple_oracle(data, feature_columns):
         .mean()
     )
 
-    print(group_mape)
+    print(f"{group_mape=}")
     print(f"Mean: {group_mape.mean()}")
 
     overall_mape = data["ape"].mean()
@@ -491,7 +479,7 @@ def main():
     # Load only once; the original metadata_test is not used for CV.
     metadata_train, _ = load_metadata()
     feature_data = load_feature_data(f"experimental_inference.csv")
-    print(f"{feature_data=}")
+    #print(f"{feature_data=}")
     data = metadata_train.merge(feature_data, on="cell_id", how="inner", validate="one_to_one").reset_index(drop=True)
 
     group_stats = (

@@ -274,8 +274,8 @@ if __name__ == "__main__":
     if not models:
         raise RuntimeError("Combined MLP checkpoint was not loaded")
 
-    efc0 = pd.read_csv(DATA_DIR / "public_charging_curve_early_all.csv")
-    efc50 = pd.read_csv(DATA_DIR / "public_charging_curve_late_all.csv")
+    efc0 = pd.read_csv(DATA_DIR / "all_efc0_curves.csv")
+    efc50 = pd.read_csv(DATA_DIR / "all_efc50_curves.csv")
 
     early = run_inference_efc0(efc0, models)
     print("EFC0 inference completed")

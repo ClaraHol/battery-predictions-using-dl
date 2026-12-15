@@ -5,7 +5,7 @@ Paper-style oracle with two intentional diagnostic choices preserved:
    This follows the paper's stated 3-D operating-condition abstraction rather than
    the released preprocessing code's dataset-by-dataset cluster construction.
 
-2) WITHIN-CLUSTER holdout: HOLDOUT_PER_GROUP cells are held out from each operating
+2) WITHIN-CLUSTER holdout: config.HOLDOUT_PER_GROUP cells are held out from each operating
    condition. This is an easier oracle sanity test, intentionally not the paper's
    public->pouch zero-shot evaluation.
 
@@ -24,7 +24,6 @@ Key reproduced behaviors:
 - Released-code MI feature-zeroing behavior available as default
 """
 
-import ast
 from pathlib import Path
 
 import joblib
@@ -32,7 +31,7 @@ import numpy as np
 import pandas as pd
 
 
-from data_loaders import load_metadata, load_feature_data
+from data_loaders import load_metadata, load_feature_data, INTERPRETER
 import scipy.stats as stats
 from sklearn import linear_model
 from sklearn.feature_selection import SelectKBest, mutual_info_regression
@@ -40,54 +39,15 @@ from sklearn.multioutput import MultiOutputRegressor
 from sklearn.preprocessing import StandardScaler
 from sklearn.neighbors import NearestNeighbors
 from sklearn.svm import SVR
+from sklearn.ensemble import HistGradientBoostingRegressor
 import matplotlib.pyplot as plt
+import config
 
 
 # =============================================================================
 # Configuration
 # =============================================================================
-
-INTERPRETER = "paper"
-
-DATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
-METADATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
-OUT_DIR = Path(f"/work3/claho/battery_models/oracle/{INTERPRETER.lower()}")
-
-METADATA_ALL = "oracle_train84_plus_pouch123_metadata(1).csv"
-METADATA_CLEANED = "public_cell_metadata_cleaned_released_exact.csv"
-FEATURE_FILE = "experimental_inference_released_exact.csv"
-
-BASE_FEATURE_COUNT = 14
-FINAL_FEATURE_COUNT = 28
-
-# Intentional oracle diagnostic choices.
-HOLDOUT_PER_GROUP = 0
-MIN_TRAIN_CELLS_PER_GROUP = 7
-
-# Paper/released-model hyperparameters.
-ALPHA_SBI = 0.8
-C_SVR = 1.4
-EPSILON_F_OPE = 0.2
-L1_RATIO = 0.8
-
-# "released_code" reproduces the supplied paper code's actual MI-zeroing rule:
-#     feat_ex = argsort(-scores)[n_train - 1:]
-#     X[:, feat_ex] = 0
-# so approximately min(n_train - 1, n_features) top-ranked features remain.
-#
-# "top_k" uses the apparent SelectKBest intention (10/5/3/1 retained features).
-FEATURE_SELECTION_MODE = "released_code"
-
-# The released code computes SBI feature normalization from train + test features.
-# This is transductive (test-distribution leakage, but no test labels).
-# True = code-faithful; False = clean train-only normalization.
-PAPER_TRANSDUCTIVE_SCALING = True
-
-# The released code does not set random_state for mutual_info_regression.
-# None is code-faithful. Set 0 for deterministic MI scores.
-MI_RANDOM_STATE = None
-
-RANDOM_STATE = 2
+OUT_DIR, METADATA_ALL, METADATA_CLEANED, FEATURE_FILE = config.get_paths(INTERPRETER)
 
 
 def scaled_knn_analysis(group1, group2, group1_features, group2_features, beta1, beta2):
@@ -144,7 +104,7 @@ def scaled_knn_analysis(group1, group2, group1_features, group2_features, beta1,
 def fit_paper_feature_scaler(
     train_X: np.ndarray,
     test_X: np.ndarray | None = None,
-    transductive: bool = PAPER_TRANSDUCTIVE_SCALING,
+    transductive: bool = config.PAPER_TRANSDUCTIVE_SCALING,
 ):
     """
     Reproduce released-code normalization:
@@ -184,7 +144,7 @@ def _k_value(n_features: int):
 def select_and_zero_features(
     X: np.ndarray,
     y: np.ndarray,
-    mode: str = FEATURE_SELECTION_MODE,
+    mode: str = config.FEATURE_SELECTION_MODE,
 ):
     """Return X with excluded feature columns set to zero."""
     if X.shape[0] < 2:
@@ -193,7 +153,7 @@ def select_and_zero_features(
     k = _k_value(X.shape[1])
 
     selector = SelectKBest(
-        score_func=lambda a, b: mutual_info_regression(a, b, random_state=MI_RANDOM_STATE),
+        score_func=lambda a, b: mutual_info_regression(a, b, random_state=config.MI_RANDOM_STATE),
         k=k,
     )
     selector.fit(X, y)
@@ -220,10 +180,13 @@ def select_and_zero_features(
     elif mode == "top_k":
         keep = selector.get_support()
         X_selected[:, ~keep] = 0.0
+    
+    elif mode == "keep_all":
+        return X_selected
 
     else:
         raise ValueError(
-            f"Unknown FEATURE_SELECTION_MODE={mode!r}. "
+            f"Unknown config.FEATURE_SELECTION_MODE={mode!r}. "
             "Use 'released_code' or 'top_k'."
         )
 
@@ -260,13 +223,13 @@ def compute_mape(df_eval: pd.DataFrame, group_id = "group_id"):
 # =============================================================================
 
 def train_oracle(
-    data_train: pd.DataFrame,
+    train_data: pd.DataFrame,
     test_data: pd.DataFrame,
     feature_columns: pd.DataFrame,
-    alpha_sbi: float = ALPHA_SBI,
-    C_svr: float = C_SVR,
-    epsilon_f_ope: float = EPSILON_F_OPE,
-    l1_ratio: float = L1_RATIO,
+    alpha_sbi: float = config.ALPHA_SBI,
+    C_svr: float = config.C_SVR,
+    epsilon_f_ope: float = config.EPSILON_F_OPE,
+    l1_ratio: float = config.L1_RATIO,
     save_outputs: bool = True,
     test_elasticnet: bool = False,
     group_name = "group_id",
@@ -277,35 +240,36 @@ def train_oracle(
     Stage 2: RBF-SVR maps condition -> ElasticNet parameter vector.
     """
 
-    if len(feature_columns) != FINAL_FEATURE_COUNT:
+    if len(feature_columns) != config.FINAL_FEATURE_COUNT:
         raise ValueError(
-            f"Expected {FINAL_FEATURE_COUNT} paper SBI features, "
+            f"Expected {config.FINAL_FEATURE_COUNT} paper SBI features, "
             f"got {len(feature_columns)}."
         )
     
-    train_X_all = data_train[feature_columns].to_numpy(dtype=float)
+    train_X_all = train_data[feature_columns].to_numpy(dtype=float)
     test_X_all = test_data[feature_columns].to_numpy(dtype=float)
 
     feature_scaler = fit_paper_feature_scaler(
         train_X=train_X_all,
         test_X=test_X_all,
-        transductive=PAPER_TRANSDUCTIVE_SCALING,
+        transductive=config.PAPER_TRANSDUCTIVE_SCALING,
     )
-    data_train = data_train.copy()
+    train_data = train_data.copy()
     test_data = test_data.copy()
 
-    data_train.loc[:, feature_columns] = apply_paper_feature_scaler(train_X_all, feature_scaler)
+    train_data.loc[:, feature_columns] = apply_paper_feature_scaler(train_X_all, feature_scaler)
     test_data.loc[:, feature_columns] = apply_paper_feature_scaler(test_X_all, feature_scaler)
 
-    group_sizes = data_train.groupby("group_id").size()
-    keep_groups = group_sizes[group_sizes >= MIN_TRAIN_CELLS_PER_GROUP].index
+    group_sizes = train_data.groupby("group_id").size()
+    keep_groups = group_sizes[group_sizes >= config.MIN_TRAIN_CELLS_PER_GROUP].index
 
-    data_train = data_train[data_train["group_id"].isin(keep_groups)].copy()
+    train_data = train_data[train_data["group_id"].isin(keep_groups)].copy()
+    
 
     print(
         f"After min-7 filtering: "
-        f"{len(data_train)} memberships / "
-        f"{data_train['group_id'].nunique()} groups"
+        f"{len(train_data)} memberships / "
+        f"{train_data['group_id'].nunique()} groups"
     )
     # -------------------------------------------------------------------------
     # Stage 1: cluster-specific ElasticNets.
@@ -313,15 +277,16 @@ def train_oracle(
     model_parameters_train = []
     meta_inputs_train = []
 
-    for group_id, group in data_train.groupby("group_id", sort=True):
-        if len(group) < MIN_TRAIN_CELLS_PER_GROUP:
+    for group_id, group in train_data.groupby("group_id", sort=True):
+        if len(group) < config.MIN_TRAIN_CELLS_PER_GROUP:
             raise ValueError(
                 f"Group {group_id} has {len(group)} training cells; "
-                f"paper threshold is >= {MIN_TRAIN_CELLS_PER_GROUP}."
+                f"paper threshold is >= {config.MIN_TRAIN_CELLS_PER_GROUP}."
             )
 
         meta_unique = group[["temp", "Chrg-rate", "Dchrg-rate"]].drop_duplicates()
         if len(meta_unique) != 1:
+        
             raise ValueError(
                 f"group_id={group_id} contains multiple operating conditions:\n"
                 f"{meta_unique}"
@@ -330,7 +295,7 @@ def train_oracle(
         X = group[feature_columns].to_numpy(dtype=float)
         y = group["cycle_life"].to_numpy(dtype=float)  # RAW lifetime, no log.
 
-        X = select_and_zero_features(X, y, mode=FEATURE_SELECTION_MODE)
+        X = select_and_zero_features(X, y, mode=config.FEATURE_SELECTION_MODE)
 
         model = linear_model.ElasticNet(
             alpha=alpha_sbi,
@@ -362,7 +327,7 @@ def train_oracle(
     train_input = np.asarray(meta_inputs_train, dtype=float)
 
     if train_input.shape[0] < 2:
-        raise ValueError("Need at least two operating-condition groups for meta-SVR.")
+        raise ValueError(f"{test_data=}\n {train_data=}\n Need at least two operating-condition groups for meta-SVR.")
 
     # -------------------------------------------------------------------------
     # Stage 2: operating-condition -> ElasticNet parameter vector.
@@ -381,6 +346,7 @@ def train_oracle(
     # Stage 3: held-out evaluation.
     # -------------------------------------------------------------------------
     meta_features = ["temp", "Chrg-rate", "Dchrg-rate"]
+    print(test_data)
 
     X_test_meta = scaler_X.transform(test_data[meta_features].to_numpy(dtype=float))
     model_parameters_test = scaler_Y.inverse_transform(meta_predictor.predict(X_test_meta))
@@ -414,6 +380,51 @@ def train_oracle(
         plot_mape(df_eval, cell_mape, plot_name)
 
     return cell_mape, group_mape, df_eval, df_group
+
+
+def train_simple_oracle(train_data, test_data, feature_columns):
+    print("\n========================= Training simple oracle ===============================")
+    
+    X_train = train_data[feature_columns +["temp", "Chrg-rate", "Dchrg-rate"]].to_numpy()
+    y_train = train_data["cycle_life"].to_numpy()
+
+    X_test = test_data[feature_columns +["temp", "Chrg-rate", "Dchrg-rate"]].to_numpy()
+    y_test = test_data["cycle_life"].to_numpy()
+
+
+    predictions = np.zeros(len(y_test))
+
+
+    model = HistGradientBoostingRegressor(
+        max_iter=100,
+        max_leaf_nodes=10,
+        l2_regularization=1.0,
+        random_state=1
+    )
+
+    model.fit(X_train, np.log(y_train))
+    predictions = np.exp(model.predict(X_test))
+
+    test_data["prediction"] = predictions
+    
+    # Calculate Cell-Level Metrics
+    df_eval = test_data[["cell_id", "group_id", "cycle_life", "prediction"]].copy()
+    mape, group_mape, df_eval, df_group = compute_mape(df_eval)
+
+
+    plot_mape(df_eval, mape, out_name=f"project/reports/figures/simple_oracle/mape_{INTERPRETER.lower()}_new.png")
+    #plot_mape(df_group, group_mape, out_name=f"project/reports/figures/oracle/simple_oracle_group_mape_{INTERPRETER.lower()}.png")
+
+    test_data["ape"] = 100 * np.abs(test_data["cycle_life"] - test_data["prediction"]) / test_data["cycle_life"]
+    group_mape = test_data.groupby("group_id")["ape"].mean()
+    overall_mape = test_data["ape"].mean()
+    
+
+    print(f"{group_mape=}")
+    print(f"Mean: {group_mape.mean()}")
+    print(f"Overall MAPE: {overall_mape:.2f}%")
+
+    return mape, group_mape
 
 def metadata_only_svr(
     data_train,
@@ -510,9 +521,9 @@ def run_oracle(meta_data: pd.DataFrame, features: pd.DataFrame):
     feature_scaler = joblib.load(OUT_DIR / "feature_scaler.pkl")
 
     X_cell = features.to_numpy(dtype=float)
-    if X_cell.shape[1] != FINAL_FEATURE_COUNT:
+    if X_cell.shape[1] != config.FINAL_FEATURE_COUNT:
         raise ValueError(
-            f"Expected {FINAL_FEATURE_COUNT} features, got {X_cell.shape[1]}."
+            f"Expected {config.FINAL_FEATURE_COUNT} features, got {X_cell.shape[1]}."
         )
 
     X_cell = apply_paper_feature_scaler(X_cell, feature_scaler)
@@ -611,9 +622,9 @@ def loo_validation(data_train, meta_columns, feature_columns):
 
 def make_within_cluster_holdout(
     data_train: pd.DataFrame,
-    n_test: int = HOLDOUT_PER_GROUP,
-    min_train: int = MIN_TRAIN_CELLS_PER_GROUP,
-    random_state: int = RANDOM_STATE,
+    n_test: int = config.HOLDOUT_PER_GROUP,
+    min_train: int = config.MIN_TRAIN_CELLS_PER_GROUP,
+    random_state: int = config.RANDOM_STATE,
 ):
     """
     Hold out n_test cells from every global operating-condition group.
@@ -656,11 +667,11 @@ def make_within_cluster_holdout(
 # =============================================================================
 
 def main():
-    print(f"Using hyperparameters {ALPHA_SBI=}, {C_SVR=}, {EPSILON_F_OPE=}, and {L1_RATIO=}")
+    print(f"Using hyperparameters {config.ALPHA_SBI=}, {config.C_SVR=}, {config.EPSILON_F_OPE=}, and {config.L1_RATIO=}")
 
     test_pouch = True
     if test_pouch:
-        exclude_datasets = ["elt_mj1", "tongji_25r"]
+        exclude_datasets = None
         group_name = "paper_group_id" 
         plot_name = "project/reports/figures/paper_oracle/pouch_as_test_mape.png"
     
@@ -671,32 +682,24 @@ def main():
 
     #Load pouch cells as test data_train
     metadata_train, metadata_test = load_metadata(
-        filename="oracle_train84_plus_pouch123_metadata(1).csv",
-        filename2="public_cell_metadata_cleaned_released_exact.csv",
+        filename=METADATA_ALL,
+        filename2=METADATA_CLEANED,
         exclude_datasets = exclude_datasets
     )
 
-    feature_data = load_feature_data("experimental_inference_released_exact.csv")
-
-    data_train = metadata_train.merge(
-        feature_data,
-        on="cell_id",
-        how="inner",
-        validate="one_to_one",
-    ).reset_index(drop=True)
-    
-    data_test = metadata_test.merge(
-        feature_data,
-        on="cell_id",
-        how="inner",
-        validate="one_to_one",
-    ).reset_index(drop=True)
+    feature_data = load_feature_data(FEATURE_FILE)
+    print(feature_data)
 
 
-    print(f"\nMatched cells: {len(data_train)}")
-    print(f"Paper feature count: {FINAL_FEATURE_COUNT}")
-    print(f"Feature selection mode: {FEATURE_SELECTION_MODE}")
-    print(f"Transductive feature scaling: {PAPER_TRANSDUCTIVE_SCALING}")
+    data_train = metadata_train.merge(feature_data, on="cell_id", how="inner", validate="one_to_one").reset_index(drop=True)
+    data_test = metadata_test.merge(feature_data, on="cell_id", how="inner", validate="one_to_one").reset_index(drop=True)
+
+
+    print(f"\nMatched cells train: {len(data_train)}")
+    print(f"Matched cells test: {len(data_test)}")
+    print(f"Paper feature count: {config.FINAL_FEATURE_COUNT}")
+    print(f"Feature selection mode: {config.FEATURE_SELECTION_MODE}")
+    print(f"Transductive feature scaling: {config.PAPER_TRANSDUCTIVE_SCALING}")
 
     group_stats = (
         data_test.assign(op_cond=list(zip(data_test["temp"], data_test["Chrg-rate"], data_test["Dchrg-rate"])))
@@ -722,23 +725,23 @@ def main():
         .agg(cycle_life=("cycle_life", "mean"), n_cells=("cycle_life", "size"))
     )
 
-    metadata_result = metadata_only_svr(
-        data_train=train_group_means,
-        data_test=data_test,
-        C_svr=C_SVR,
-        epsilon=EPSILON_F_OPE,
-        group_name="paper_group_id",
-    )
+    # metadata_result = metadata_only_svr(
+    #     data_train=train_group_means,
+    #     data_test=data_test,
+    #     C_svr=config.C_SVR,
+    #     epsilon=config.EPSILON_F_OPE,
+    #     group_name="paper_group_id",
+    # )
 
-    print(
-        f"Metadata-only cell MAPE: "
-        f"{metadata_result['cell_mape']:.2f}%"
-    )
+    # print(
+    #     f"Metadata-only cell MAPE: "
+    #     f"{metadata_result['cell_mape']:.2f}%"
+    # )
 
-    print(
-        f"Metadata-only group MAPE: "
-        f"{metadata_result['group_mape']:.2f}%"
-    )
+    # print(
+    #     f"Metadata-only group MAPE: "
+    #     f"{metadata_result['group_mape']:.2f}%"
+    # )
 
     print("\n------------------ Using pouch data as validation data ----------------------------")
     cell_mape, group_mape, _, _ = train_oracle(
@@ -991,4 +994,4 @@ def argsort_numpy_1_23_5(a):
     return idx
 
 if __name__ == "__main__":
-    main_loo()
+    main()
