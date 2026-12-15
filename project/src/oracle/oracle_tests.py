@@ -433,11 +433,7 @@ def matched_condition_mean_baseline(data_train, data_test, min_train_cells=7):
         "train_group_means": train_group_means,
     }
 
-def _leave_one_dataset_out_worker(
-    dataset,
-    optimize_hyperparameters,
-    n_trials,
-):
+def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
     """
     Run the complete nested LODO procedure for one held-out dataset.
 
@@ -559,11 +555,7 @@ def _leave_one_dataset_out_worker(
         "log": log_buffer.getvalue(),
     }
 
-def leave_one_dataset_out_all(
-    optimize_hyperparameters=True,
-    n_trials=192,
-    n_jobs=1,
-):
+def leave_one_dataset_out_all(optimize_hyperparameters=True, n_trials=192, n_jobs=6):
     if INTERPRETER == "paper":
         datasets = [
             "elt_mj1",
@@ -621,6 +613,7 @@ def leave_one_dataset_out_all(
             float_format=lambda x: f"{x:.2f}",
         )
     )
+    results.to_csv(f"project/reports/oracle_results/{INTERPRETER}.csv")
 
     return results, predictions, studies
 
@@ -736,7 +729,6 @@ def paper_5fold_cv_score(
         fold_mapes.append(cell_mape)
 
     return float(np.mean(fold_mapes))
-
 def optimize_oracle_hyperparameters(
     data_train,
     feature_columns,
@@ -898,7 +890,6 @@ def select_and_zero_features_with_mask(
 # =============================================================================
 # Fit one base ElasticNet
 # =============================================================================
-
 def fit_base_model_for_bootstrap(X, y, alpha_sbi, l1_ratio, feature_selection_mode=config.FEATURE_SELECTION_MODE, mi_random_state=0,):
     """
     Fit exactly one base predictor.

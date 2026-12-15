@@ -49,6 +49,9 @@ SOURCE_TO_CHEMISTRY = {
     "tum_": "VTC5A",
     "cmu_": "VTC6",
     "elt_": "MJ1",
+    "pa_": "PA",
+    "pbc_": "PBC",
+    "pd_": "PD"
 }
 
 
@@ -222,7 +225,7 @@ def run_inference_efc0(df, models):
     for cell_id, cell_data in df.groupby("cell_id", sort=False):
         chemistry = get_chemistry(cell_id)
         if chemistry not in models:
-            print(f"Skipping EFC0 {cell_id}: no matching MLP")
+            print(f"Skipping EFC0 {cell_id, chemistry=}: no matching MLP")
             continue
         try:
             normalized, physical = mlp_inference(
@@ -291,8 +294,8 @@ if __name__ == "__main__":
     if not models:
         raise RuntimeError("No chemistry-specific MLP checkpoints found")
 
-    efc0 = pd.read_csv(DATA_DIR / "public_charging_curve_early_all.csv")
-    efc50 = pd.read_csv(DATA_DIR / "public_charging_curve_late_all.csv")
+    efc0 = pd.read_csv(DATA_DIR / "all_efc0_curves.csv")
+    efc50 = pd.read_csv(DATA_DIR / "all_efc50_curves.csv")
 
     early = run_inference_efc0(efc0, models)
     print("EFC0 inference completed")

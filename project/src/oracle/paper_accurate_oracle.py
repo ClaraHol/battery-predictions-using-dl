@@ -159,7 +159,7 @@ def select_and_zero_features(
     selector.fit(X, y)
 
     X_selected = X.copy()
-
+    scores, ranks = [], []
     if mode == "released_code":
         # Exact supplied-code logic:
         # feat_ex = np.argsort(-selector.scores_)[n_samples - 1:]
@@ -170,12 +170,23 @@ def select_and_zero_features(
         #    np.arange(len(selector.scores_)),
         #    -selector.scores_
         #))
-
+        #ranked = argsort_numpy_1_23_5(-selector.scores_)
         #excluded = order[X.shape[0] - 1 :]
-        #ranked = np.argsort(-selector.scores_, )
-        ranked = argsort_numpy_1_23_5(-selector.scores_)
+        ranked = np.argsort(-selector.scores_, )
+        
         excluded = ranked[X.shape[0] - 1 :]
         X_selected[:, excluded] = 0.0
+
+
+        cutoff = X.shape[0] - 1
+
+        #print("scores =", repr(selector.scores_))
+        #print("ranked =", repr(ranked))
+        #print("kept =", repr(ranked[:cutoff]))
+        #print("excluded =", repr(ranked[cutoff:]))
+        scores.append(selector.scores_)
+        ranks.append(ranked)
+  
 
     elif mode == "top_k":
         keep = selector.get_support()
@@ -189,6 +200,8 @@ def select_and_zero_features(
             f"Unknown config.FEATURE_SELECTION_MODE={mode!r}. "
             "Use 'released_code' or 'top_k'."
         )
+    np.save("scores.npy", scores)
+    np.save("ranked.npy", ranks)
 
     return X_selected
 
@@ -688,6 +701,7 @@ def main():
     )
 
     feature_data = load_feature_data(FEATURE_FILE)
+    print("Feature data after processing")
     print(feature_data)
 
 

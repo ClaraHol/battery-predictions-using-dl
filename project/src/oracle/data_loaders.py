@@ -6,7 +6,7 @@ import config
 # =============================================================================
 # Configuration
 # =============================================================================
-INTERPRETER = "mlp"
+INTERPRETER = "paper"
 OUT_DIR, METADATA_ALL, METADATA_CLEANED, FEATURE_FILE = config.get_paths(INTERPRETER)
 
 # =============================================================================
@@ -128,7 +128,7 @@ def load_feature_data(filename: str = FEATURE_FILE, interpreter: str = INTERPRET
     out.index.name = "cell_id"
     out = out.reset_index()
     #['HG2', 'MJ1', 'M1A', '25R', 'VTC5A', 'VTC6', 'PA', 'PBC', 'PD']
-    print(df)
+
 
     assert len(out_cols) == config.FINAL_FEATURE_COUNT
     assert out["cell_id"].is_unique
