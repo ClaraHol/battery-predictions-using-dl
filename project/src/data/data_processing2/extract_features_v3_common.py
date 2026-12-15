@@ -409,8 +409,20 @@ def add_derived_features(results: pd.DataFrame) -> pd.DataFrame:
         ep = results.loc[mask, "eps_s_p_physical"].to_numpy(dtype=float)
         theta_n = results.loc[mask, "theta_n_init_physical"].to_numpy(dtype=float)
         theta_p = results.loc[mask, "theta_p_init_physical"].to_numpy(dtype=float)
-        if np.any(~np.isfinite(en)) or np.any(~np.isfinite(ep)) or np.any(en <= 0) or np.any(ep <= 0):
-            raise ValueError(f"{chemistry}: invalid inferred active-material fractions")
+        invalid_conditions = []
+        if np.any(~np.isfinite(en)):
+            invalid_conditions.append("eps_s_n_physical contains non-finite values")
+        if np.any(~np.isfinite(ep)):
+            invalid_conditions.append("eps_s_p_physical contains non-finite values")
+        if np.any(np.isclose(en, 0.0)):
+            invalid_conditions.append("eps_s_n_physical contains values too close to zero")
+        if np.any(np.isclose(ep, 0.0)):
+            invalid_conditions.append("eps_s_p_physical contains values too close to zero")
+        if invalid_conditions:
+            raise ValueError(
+                f"{chemistry}: invalid inferred active-material fractions: "
+                + "; ".join(invalid_conditions)
+            )
 
         delta_n = Q_As / (L_n * area * Cs_max_n * en * F)
         delta_p = Q_As / (L_p * area * Cs_max_p * ep * F)
