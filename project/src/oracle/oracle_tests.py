@@ -621,11 +621,7 @@ def matched_condition_mean_baseline(
         "train_group_means": train_group_means,
     }
 
-def _leave_one_dataset_out_worker(
-    dataset,
-    optimize_hyperparameters,
-    n_trials,
-):
+def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
     """
     Run the complete nested LODO procedure for one held-out dataset.
 
@@ -754,12 +750,34 @@ def _leave_one_dataset_out_worker(
         "log": log_buffer.getvalue(),
     }
 
+<<<<<<< HEAD
 
 def leave_one_dataset_out_all(
     optimize_hyperparameters=True,
     n_trials=192,
     n_jobs=6,
 ):
+=======
+def leave_one_dataset_out_all(optimize_hyperparameters=True, n_trials=192, n_jobs=6):
+    if INTERPRETER == "paper":
+        datasets = [
+            "elt_mj1",
+            "snl_hg2",
+            "snl_m1a",
+            "tongji_25r",
+            "tum_vtc5a",
+            "pouch_test",
+        ]
+    else:
+        datasets = [
+            "cmu",
+            "snl_lfp",
+            "snl_nmc",
+            "tongji",
+            "tum",
+            "pouch_test",
+        ]
+>>>>>>> 8098df5dd26e6b5cb2dfec6f00d33a6f712e82bf
 
     datasets = [
         "elt_mj1",
@@ -821,6 +839,7 @@ def leave_one_dataset_out_all(
             float_format=lambda x: f"{x:.2f}",
         )
     )
+    results.to_csv(f"project/reports/oracle_results/{INTERPRETER}.csv")
 
     return results, predictions, studies
 def leave_one_dataset_out_old(
@@ -1063,7 +1082,6 @@ def paper_5fold_cv_score(
         fold_mapes.append(cell_mape)
 
     return float(np.mean(fold_mapes))
-
 def optimize_oracle_hyperparameters(
     data_train,
     feature_columns,
@@ -1152,6 +1170,443 @@ def optimize_oracle_hyperparameters(
     return best_params, best_cv_mape, study
 
 
+<<<<<<< HEAD
+=======
+
+# =============================================================================
+# Bootstrap feature selection
+# =============================================================================
+def _k_value(n_features: int):
+    return (10 if n_features > 10 else 5 if n_features > 6 else 3 if n_features > 3 else 1)
+
+def select_and_zero_features_with_mask(
+    X,
+    y,
+    mode=config.FEATURE_SELECTION_MODE,
+    mi_random_state=0,
+):
+    """
+    Same feature-selection logic as select_and_zero_features(), but also
+    returns which features were retained.
+
+    For the bootstrap diagnostic I recommend mi_random_state=0 initially.
+    This isolates instability caused by resampling the cells rather than
+    adding stochasticity from mutual_info_regression itself.
+    """
+
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float)
+
+    if X.shape[0] < 2:
+        raise ValueError("Need at least 2 samples.")
+
+    k = _k_value(X.shape[1])
+
+    selector = SelectKBest(score_func=lambda a, b: mutual_info_regression(a, b, random_state=mi_random_state), k=k)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        selector.fit(X, y)
+
+    scores = selector.scores_.copy()
+    X_selected = X.copy()
+
+    # ------------------------------------------------------------------
+    # Released-code behaviour
+    # ------------------------------------------------------------------
+    if mode == "released_code":
+        ranked = np.argsort(-scores)
+        excluded = ranked[X.shape[0] - 1:]
+
+        keep_mask = np.ones(X.shape[1], dtype=bool)
+        keep_mask[excluded] = False
+
+        X_selected[:, excluded] = 0.0
+
+    # ------------------------------------------------------------------
+    # Intended SelectKBest behaviour
+    # ------------------------------------------------------------------
+    elif mode == "top_k":
+        keep_mask = selector.get_support()
+        X_selected[:, ~keep_mask] = 0.0
+    
+    elif mode == "keep_all":
+        keep_mask = np.ones(X.shape[1], dtype=bool)
+        
+        
+    else:
+        raise ValueError(
+            f"Unknown mode: {mode}"
+        )
+
+    return X_selected, keep_mask, scores
+
+
+# =============================================================================
+# Fit one base ElasticNet
+# =============================================================================
+def fit_base_model_for_bootstrap(X, y, alpha_sbi, l1_ratio, feature_selection_mode=config.FEATURE_SELECTION_MODE, mi_random_state=0,):
+    """
+    Fit exactly one base predictor.
+    Returns: intercept, coefficients, keep_mask, MI scores
+    """
+
+    X_selected, keep_mask, mi_scores = select_and_zero_features_with_mask(X, y, mode=feature_selection_mode, mi_random_state=mi_random_state)
+   
+    model = linear_model.ElasticNet(alpha=alpha_sbi, l1_ratio=l1_ratio, random_state=0)
+    model.fit(X_selected, y)
+
+    return float(model.intercept_), model.coef_.copy(), keep_mask.copy(), mi_scores.copy()
+
+
+# =============================================================================
+# Main bootstrap
+# =============================================================================
+
+def bootstrap_base_coefficients(
+    data_train,
+    feature_columns,
+    alpha_sbi=config.ALPHA_SBI,
+    l1_ratio=config.L1_RATIO,
+    n_bootstrap=1000,
+    random_state=42,
+    mi_random_state=0,
+    min_group_size=config.MIN_TRAIN_CELLS_PER_GROUP,
+):
+    """
+    Bootstrap the paper's group-specific ElasticNet coefficients.
+
+    IMPORTANT
+    ---------
+    `data_train` should contain the SAME feature values that are supplied
+    to Stage 1 of train_oracle().
+
+    In other words:
+        - use the same outer-fold feature normalization
+        - use the same >=7 group filtering
+        - THEN call this function
+
+    For every operational group:
+
+        1. Fit a reference ElasticNet on all cells.
+        2. Sample n cells WITH replacement.
+        3. Re-run the paper's feature-selection step.
+        4. Fit a new ElasticNet.
+        5. Store its intercept and 28 coefficients.
+        6. Measure coefficient stability.
+        7. Measure prediction stability on the original group.
+
+    Returns
+    -------
+    group_summary: One row per operational group.
+    feature_summary: One row per group x SBI feature.
+    bootstrap_results: One row per bootstrap iteration.
+    """
+
+    rng = np.random.default_rng(random_state)
+    feature_columns = list(feature_columns)
+
+    if len(feature_columns) != 28:
+        raise ValueError(
+            f"Expected 28 SBI features, "
+            f"got {len(feature_columns)}."
+        )
+
+    group_summary_rows = []
+    feature_summary_rows = []
+    bootstrap_rows = []
+
+    # ================================================================
+    # Loop over base-predictor groups
+    # ================================================================
+
+    for group_id, group in data_train.groupby(
+        "group_id",
+        sort=True,
+    ):
+
+        group = group.reset_index(drop=True)
+
+        n_cells = len(group)
+
+        if n_cells < min_group_size:
+            continue
+
+        print(f"\nBootstrapping {group_id}: n={n_cells}")
+
+        X_full = group[feature_columns].to_numpy(dtype=float)
+        y_full = group["cycle_life"].to_numpy(dtype=float)
+
+        # ------------------------------------------------------------
+        # Operating condition
+        # ------------------------------------------------------------
+
+        meta = group[["temp", "Chrg-rate", "Dchrg-rate"]].drop_duplicates()
+        
+
+        if len(meta) != 1:
+            raise ValueError(f"{group_id} has multiple operating conditions.")
+
+        temp, charge, discharge = (meta.iloc[0].to_numpy(dtype=float))
+
+        # ============================================================
+        # Reference fit using every cell
+        # ============================================================
+
+        reference_intercept, reference_coef, reference_keep, reference_mi = fit_base_model_for_bootstrap(X_full, y_full, alpha_sbi=alpha_sbi, l1_ratio=l1_ratio, mi_random_state=mi_random_state,)
+
+        reference_prediction = np.abs(X_full @ reference_coef + reference_intercept)
+        reference_mape = 100 * np.mean(np.abs(reference_prediction - y_full) / y_full)
+        
+
+        # ============================================================
+        # Storage
+        # ============================================================
+
+        boot_intercepts = np.zeros(n_bootstrap)
+        boot_coefs = np.zeros((n_bootstrap, len(feature_columns)))
+        boot_keep = np.zeros((n_bootstrap, len(feature_columns)), dtype=bool)
+        boot_predictions = np.zeros((n_bootstrap, n_cells))
+        boot_mape = np.zeros(n_bootstrap)
+        boot_group_mean_prediction = np.zeros(n_bootstrap)
+        # ============================================================
+        # Bootstrap loop
+        # ============================================================
+
+        for b in range(n_bootstrap):
+
+            sample_idx = rng.integers(low=0, high=n_cells, size=n_cells)
+            X_boot = X_full[sample_idx]
+            y_boot = y_full[sample_idx]
+
+            try:
+                intercept, coef, keep_mask, _ = fit_base_model_for_bootstrap(X_boot, y_boot, alpha_sbi=alpha_sbi, l1_ratio=l1_ratio, mi_random_state=mi_random_state)
+
+            except Exception as exc:
+
+                print(f"Bootstrap failed: {group_id}, b={b}: {exc}")
+
+                boot_intercepts[b] = np.nan
+                boot_coefs[b, :] = np.nan
+                boot_keep[b, :] = False
+                boot_predictions[b, :] = np.nan
+                boot_mape[b] = np.nan
+                boot_group_mean_prediction[b] = np.nan
+
+                continue
+
+            boot_intercepts[b] = intercept
+            boot_coefs[b, :] = coef
+            boot_keep[b, :] = keep_mask
+
+            # --------------------------------------------------------
+            # Evaluate every bootstrap model on the SAME original
+            # group. This is for stability, not generalization.
+            # --------------------------------------------------------
+
+            prediction = np.abs(X_full @ coef + intercept)
+            boot_predictions[b, :] = prediction
+            boot_mape[b] = 100 * np.mean(np.abs(prediction - y_full) / y_full)
+            boot_group_mean_prediction[b] = prediction.mean()
+
+            # --------------------------------------------------------
+            # Similarity to reference coefficient vector
+            # --------------------------------------------------------
+
+            ref_norm = np.linalg.norm(reference_coef)
+            boot_norm = np.linalg.norm(coef)
+
+            if ref_norm > 1e-12 and boot_norm > 1e-12:
+                cosine_similarity = np.dot(reference_coef,coef) / (ref_norm * boot_norm)
+                
+            else:
+                cosine_similarity = np.nan
+
+            relative_l2 = np.linalg.norm(coef - reference_coef) / (ref_norm + 1e-12)
+
+            row = {
+                "group_id": group_id,
+                "bootstrap": b,
+                "n_cells": n_cells,
+                "temp": temp,
+                "charge_rate": charge,
+                "discharge_rate": discharge,
+                "intercept": intercept,
+                "n_selected_features": int(keep_mask.sum()),
+                "n_nonzero_coefficients": int(np.sum(np.abs(coef) > 1e-10)),
+                "cosine_similarity_to_reference": cosine_similarity,
+                "relative_coef_l2_to_reference": relative_l2,
+                "group_train_mape": boot_mape[b],
+                "group_mean_prediction": boot_group_mean_prediction[b],
+            }
+
+            for j, feature in enumerate(feature_columns):
+                row[f"coef_{j:02d}"] = coef[j]
+                row[f"selected_{j:02d}"] = int(keep_mask[j])
+
+            bootstrap_rows.append(row)
+
+        # ============================================================
+        # Remove failed bootstrap iterations
+        # ============================================================
+
+        valid = np.isfinite(boot_intercepts)
+        boot_intercepts_valid = (boot_intercepts[valid])
+        boot_coefs_valid = (boot_coefs[valid])
+        boot_keep_valid = (boot_keep[valid])
+        boot_predictions_valid = (boot_predictions[valid])
+        boot_mape_valid = (boot_mape[valid])
+        boot_group_mean_valid = (boot_group_mean_prediction[valid])
+        
+        if len(boot_intercepts_valid) == 0:
+            continue
+
+        # ============================================================
+        # Coefficient vector stability
+        # ============================================================
+
+        ref_norm = np.linalg.norm(reference_coef)
+        cosine_values = []
+        relative_l2_values = []
+
+        for coef in boot_coefs_valid:
+            coef_norm = np.linalg.norm(coef)
+
+            if (coef_norm > 1e-12 and ref_norm > 1e-12):
+                cosine_values.append(np.dot(reference_coef, coef) / ( ref_norm * coef_norm))
+
+            relative_l2_values.append(np.linalg.norm(coef - reference_coef)/ (ref_norm + 1e-12))
+
+        cosine_values = np.asarray(cosine_values)
+        relative_l2_values = np.asarray(relative_l2_values)
+
+        # ============================================================
+        # Prediction stability
+        # ============================================================
+
+        prediction_mean = np.nanmean(boot_predictions_valid, axis=0)
+        prediction_std = np.nanstd(boot_predictions_valid, axis=0, ddof=1)
+
+        prediction_cv = prediction_std / (np.abs(prediction_mean) + 1e-12)
+        group_mean_prediction_cv = np.nanstd(boot_group_mean_valid, ddof=1)/(np.abs(np.nanmean(boot_group_mean_valid)) + 1e-12)
+        
+
+        # ============================================================
+        # Summary for this operational group
+        # ============================================================
+
+        group_summary_rows.append(
+            {
+                "group_id": group_id,
+                "n_cells": n_cells,
+                "temp": temp,
+                "charge_rate": charge,              
+                "discharge_rate": discharge,
+                "n_bootstrap_valid": int(valid.sum()),
+                "reference_train_mape": reference_mape,
+                "reference_nonzero_coefs": int(np.sum(np.abs(reference_coef) > 1e-10)),
+                "reference_selected_features": int(reference_keep.sum()),
+                "median_cosine_similarity": np.nanmedian(cosine_values),
+                "p05_cosine_similarity": np.nanpercentile(cosine_values, 5),
+                "median_relative_coef_l2": np.nanmedian(relative_l2_values),
+                "p95_relative_coef_l2": np.nanpercentile(relative_l2_values, 95),
+                "intercept_mean": np.nanmean(boot_intercepts_valid),
+                "intercept_std": np.nanstd(boot_intercepts_valid, ddof=1),
+                "median_cell_prediction_cv": np.nanmedian(prediction_cv),
+                "p95_cell_prediction_cv": np.nanpercentile(prediction_cv, 95),
+                "group_mean_prediction_cv": group_mean_prediction_cv,
+                "median_bootstrap_train_mape": np.nanmedian(boot_mape_valid),
+                "p95_bootstrap_train_mape": np.nanpercentile(boot_mape_valid, 95),
+            }
+        )
+
+        # ============================================================
+        # Per-feature stability
+        # ============================================================
+
+        for j, feature in enumerate(feature_columns):
+
+            coef_j = boot_coefs_valid[:, j]
+            selected_j = (boot_keep_valid[    :, j])
+            nonzero_j = (np.abs(coef_j)> 1e-10)
+            ref_coef = (reference_coef[j])
+
+            # --------------------------------------------------------
+            # Sign agreement is only meaningful if reference
+            # coefficient itself is non-zero.
+            # --------------------------------------------------------
+
+            if abs(ref_coef) > 1e-10:
+                sign_agreement = np.mean(np.sign(coef_j) == np.sign(ref_coef))
+
+            else:
+                sign_agreement = np.nan
+
+            feature_summary_rows.append(
+                {
+                    "group_id": group_id,
+                    "feature": feature,
+                    "reference_coefficient": ref_coef,
+                    "reference_selected": bool(reference_keep[j]),
+                    "reference_mi_score": reference_mi[j],
+                    "selection_frequency": np.mean(selected_j),
+                    "nonzero_frequency": np.mean(nonzero_j),
+                    "sign_agreement": sign_agreement,
+                    "coef_mean": np.nanmean(coef_j),
+                    "coef_std": np.nanstd(coef_j, ddof=1),
+                    "coef_q025": np.nanpercentile(coef_j, 2.5),
+                    "coef_median": np.nanmedian(coef_j),
+                    "coef_q975": np.nanpercentile(coef_j, 97.5),
+                }
+            )
+
+    # =================================================================
+    # Output dataframes
+    # =================================================================
+
+    group_summary = pd.DataFrame(group_summary_rows)
+    feature_summary = pd.DataFrame(feature_summary_rows)
+    bootstrap_results = pd.DataFrame(bootstrap_rows)
+
+    if len(group_summary):
+        group_summary = group_summary.sort_values("median_cosine_similarity").reset_index(drop=True)
+        
+
+    return group_summary, feature_summary, bootstrap_results
+    
+def run_bootstrap():
+    data_train, data_test, feature_columns, evaluation_group = (load_leave_one_dataset_out(heldout_dataset="pouch_test"))
+
+    # IMPORTANT:
+    # Apply exactly the same feature normalization and >=7 filtering here
+    # that your LODO/oracle pipeline applies before fitting the base models.
+    #
+    # Then:
+
+    group_stability, feature_stability, bootstrap_raw = (
+        bootstrap_base_coefficients(
+            data_train=data_train,
+            feature_columns=feature_columns,
+
+            # Published paper parameters
+            alpha_sbi=0.8,
+            l1_ratio=0.8,
+
+            n_bootstrap=1000,
+            random_state=42,
+
+            # Keep deterministic initially so bootstrap sampling is the
+            # source of variability.
+            mi_random_state=0,
+        )
+    )
+
+    print("\nBASE MODEL COEFFICIENT STABILITY")
+    print(group_stability.to_string(index=False, float_format=lambda x: f"{x:.3f}"))
+    #results, predictions, studies = leave_one_dataset_out_all(optimize_hyperparameters=True, n_trials=256, n_jobs=6)      
+    return     
+
+>>>>>>> 8098df5dd26e6b5cb2dfec6f00d33a6f712e82bf
 def main():
     results, predictions, studies = leave_one_dataset_out_all(
         optimize_hyperparameters=True,

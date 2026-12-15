@@ -41,6 +41,9 @@ SOURCE_TO_CHEMISTRY = {
     "snl_lfp": "M1A",
     "snl_nmc": "HG2",
     "elt_": "MJ1",
+    "pa_": "PA",
+    "pbc_": "PBC",
+    "pd_": "PD"
 }
 
 
