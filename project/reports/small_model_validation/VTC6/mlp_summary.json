@@ -1,0 +1,13 @@
+{
+  "chemistry": "VTC6",
+  "model": "MLP",
+  "split": "exact train/validation split reconstructed from training seed",
+  "n_training": 2413,
+  "n_validation": 268,
+  "mean_train_mae_normalized": 0.18897356611994717,
+  "mean_validation_mae_normalized": 0.19731218846418425,
+  "mean_mae_generalization_gap": 0.008338622344237073,
+  "mean_train_r2_normalized": 0.30075831318657503,
+  "mean_validation_r2_normalized": 0.24210482099636188,
+  "mean_r2_generalization_gap": 0.05865349219021315
+}

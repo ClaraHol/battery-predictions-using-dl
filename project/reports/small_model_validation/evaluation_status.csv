@@ -1,0 +1,10 @@
+chemistry,dataset,MLP,NSF
+25R,/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/models/simulation_experiments/capacity_stratified/simulations/capacity_stratified_25R_simulated_dsp_tail_n14p0.pt,ok,ok
+HG2,/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/models/simulation_experiments/capacity_stratified/simulations/capacity_stratified_HG2_simulated.pt,ok,ok
+M1A,/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/models/simulation_experiments/capacity_stratified/simulations/capacity_stratified_M1A_simulated.pt,ok,ok
+MJ1,/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/models/simulation_experiments/capacity_stratified/simulations/capacity_stratified_MJ1_simulated_initial_voltage.pt,ok,ok
+PA,/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/models/simulation_experiments/capacity_stratified/simulations/capacity_stratified_PA_simulated.pt,ok,ok
+PBC,/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/models/simulation_experiments/capacity_stratified/simulations/capacity_stratified_PBC_simulated.pt,ok,ok
+PD,/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/models/simulation_experiments/capacity_stratified/simulations/capacity_stratified_PD_simulated.pt,ok,ok
+VTC5A,/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/models/simulation_experiments/capacity_stratified/simulations/capacity_stratified_VTC5A_simulated.pt,ok,ok
+VTC6,/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/models/simulation_experiments/capacity_stratified/simulations/capacity_stratified_VTC6_simulated.pt,ok,ok

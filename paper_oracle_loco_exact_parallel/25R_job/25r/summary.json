@@ -1,0 +1,16 @@
+{
+  "heldout": "25R",
+  "alpha_f_sbi": 0.8,
+  "C_f_ope": 1.1,
+  "epsilon_f_ope": 0.2,
+  "l1_ratio": 0.7999999999999999,
+  "cv_cell_mape": 0.6384961321441295,
+  "cell_mape": 4.214424487956513,
+  "group_mape": 4.211380311297774,
+  "group_metric": "operating_condition_clusters",
+  "n_test_cells": 9,
+  "n_test_condition_groups": 3,
+  "n_raw_training_clusters": 93,
+  "n_retained_training_clusters": 11,
+  "reproduction_control": false
+}

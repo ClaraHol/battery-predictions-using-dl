@@ -1,0 +1,27 @@
+{
+  "label": "NSF3",
+  "n_cells": 347,
+  "excluded_cells": [
+    "PC-b2_080",
+    "SNL_18650_NMC_25C_0-100_0.5-0.5C_a"
+  ],
+  "pc1_explained": 0.276900549184928,
+  "pc2_explained": 0.16143377969354625,
+  "pc1_pc2_cumulative": 0.43833432887847423,
+  "full_space": {
+    "n_pcs": 28.0,
+    "chemistry_r2": 0.6452824561483822,
+    "conditions_linear_r2": 0.152441537735858,
+    "conditions_quadratic_r2": 0.25748699190446855,
+    "chemistry_plus_conditions_linear_r2": 0.6608791375024299,
+    "chemistry_plus_conditions_quadratic_r2": 0.6784391237624032,
+    "unique_chemistry_over_quadratic_conditions": 0.4209521318579347,
+    "unique_conditions_over_chemistry_quadratic": 0.03315666761402103,
+    "shared_chemistry_condition_fraction": 0.22433032429044752,
+    "chemistry_specific_condition_model_r2": 0.7192892012243703,
+    "condition_increment_with_chemistry_specific_slopes": 0.07400674507598815,
+    "chemistry_eta2": 0.645282456148382,
+    "chemistry_silhouette_loco": 0.4514258875542429,
+    "chemistry_silhouette_9class": 0.40067053349335835
+  }
+}

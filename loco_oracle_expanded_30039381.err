@@ -1,0 +1,16 @@
+ERROR: 25R failed with exit code 1
+       See /zhome/e3/5/167986/Desktop/battery-predictions-using-dl/loco_expanded_hyperparameter_results/logs/25R.err
+ERROR: HG2 failed with exit code 1
+       See /zhome/e3/5/167986/Desktop/battery-predictions-using-dl/loco_expanded_hyperparameter_results/logs/HG2.err
+ERROR: M1A failed with exit code 1
+       See /zhome/e3/5/167986/Desktop/battery-predictions-using-dl/loco_expanded_hyperparameter_results/logs/M1A.err
+ERROR: MJ1 failed with exit code 1
+       See /zhome/e3/5/167986/Desktop/battery-predictions-using-dl/loco_expanded_hyperparameter_results/logs/MJ1.err
+ERROR: VTC5A failed with exit code 1
+       See /zhome/e3/5/167986/Desktop/battery-predictions-using-dl/loco_expanded_hyperparameter_results/logs/VTC5A.err
+ERROR: VTC6 failed with exit code 1
+       See /zhome/e3/5/167986/Desktop/battery-predictions-using-dl/loco_expanded_hyperparameter_results/logs/VTC6.err
+ERROR: POUCH failed with exit code 1
+       See /zhome/e3/5/167986/Desktop/battery-predictions-using-dl/loco_expanded_hyperparameter_results/logs/POUCH.err
+At least one chemistry failed. Successful folds remain saved and are resumable.
+Re-submit the same job after fixing the error; completed expanded trials are checkpointed.

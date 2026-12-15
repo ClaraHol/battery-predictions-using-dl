@@ -1,0 +1,131 @@
+Loaded 281 uncensored cells for mlp3
+population
+25R        6
+HG2       22
+M1A       18
+MJ1       60
+POUCH    109
+VTC5A     45
+VTC6      21
+Condition groups: 71
+[1/78] mlp3: scheme=within model=dummy mode=physical
+[2/78] mlp3: scheme=within model=ridge mode=physical
+[3/78] mlp3: scheme=within model=ridge mode=conditions
+[4/78] mlp3: scheme=within model=ridge mode=combined
+[5/78] mlp3: scheme=within model=ridge mode=residual
+[6/78] mlp3: scheme=within model=ridge mode=interaction
+[7/78] mlp3: scheme=within model=elasticnet mode=physical
+[8/78] mlp3: scheme=within model=elasticnet mode=conditions
+[9/78] mlp3: scheme=within model=elasticnet mode=combined
+[10/78] mlp3: scheme=within model=elasticnet mode=residual
+[11/78] mlp3: scheme=within model=pls mode=physical
+[12/78] mlp3: scheme=within model=pls mode=conditions
+[13/78] mlp3: scheme=within model=pls mode=combined
+[14/78] mlp3: scheme=within model=pls mode=residual
+[15/78] mlp3: scheme=within model=krr_rbf mode=physical
+[16/78] mlp3: scheme=within model=krr_rbf mode=conditions
+[17/78] mlp3: scheme=within model=krr_rbf mode=combined
+[18/78] mlp3: scheme=within model=krr_rbf mode=residual
+[19/78] mlp3: scheme=within model=svr_rbf mode=physical
+[20/78] mlp3: scheme=within model=svr_rbf mode=conditions
+[21/78] mlp3: scheme=within model=svr_rbf mode=combined
+[22/78] mlp3: scheme=within model=svr_rbf mode=residual
+[23/78] mlp3: scheme=within model=mlp mode=physical
+[24/78] mlp3: scheme=within model=mlp mode=conditions
+[25/78] mlp3: scheme=within model=mlp mode=combined
+[26/78] mlp3: scheme=within model=mlp mode=residual
+[27/78] mlp3: scheme=condition model=dummy mode=physical
+[28/78] mlp3: scheme=condition model=ridge mode=physical
+[29/78] mlp3: scheme=condition model=ridge mode=conditions
+[30/78] mlp3: scheme=condition model=ridge mode=combined
+[31/78] mlp3: scheme=condition model=ridge mode=residual
+[32/78] mlp3: scheme=condition model=ridge mode=interaction
+[33/78] mlp3: scheme=condition model=elasticnet mode=physical
+[34/78] mlp3: scheme=condition model=elasticnet mode=conditions
+[35/78] mlp3: scheme=condition model=elasticnet mode=combined
+[36/78] mlp3: scheme=condition model=elasticnet mode=residual
+[37/78] mlp3: scheme=condition model=pls mode=physical
+[38/78] mlp3: scheme=condition model=pls mode=conditions
+[39/78] mlp3: scheme=condition model=pls mode=combined
+[40/78] mlp3: scheme=condition model=pls mode=residual
+[41/78] mlp3: scheme=condition model=krr_rbf mode=physical
+[42/78] mlp3: scheme=condition model=krr_rbf mode=conditions
+[43/78] mlp3: scheme=condition model=krr_rbf mode=combined
+[44/78] mlp3: scheme=condition model=krr_rbf mode=residual
+[45/78] mlp3: scheme=condition model=svr_rbf mode=physical
+[46/78] mlp3: scheme=condition model=svr_rbf mode=conditions
+[47/78] mlp3: scheme=condition model=svr_rbf mode=combined
+[48/78] mlp3: scheme=condition model=svr_rbf mode=residual
+[49/78] mlp3: scheme=condition model=mlp mode=physical
+[50/78] mlp3: scheme=condition model=mlp mode=conditions
+[51/78] mlp3: scheme=condition model=mlp mode=combined
+[52/78] mlp3: scheme=condition model=mlp mode=residual
+[53/78] mlp3: scheme=loco model=dummy mode=physical
+[54/78] mlp3: scheme=loco model=ridge mode=physical
+[55/78] mlp3: scheme=loco model=ridge mode=conditions
+[56/78] mlp3: scheme=loco model=ridge mode=combined
+[57/78] mlp3: scheme=loco model=ridge mode=residual
+[58/78] mlp3: scheme=loco model=ridge mode=interaction
+[59/78] mlp3: scheme=loco model=elasticnet mode=physical
+[60/78] mlp3: scheme=loco model=elasticnet mode=conditions
+[61/78] mlp3: scheme=loco model=elasticnet mode=combined
+[62/78] mlp3: scheme=loco model=elasticnet mode=residual
+[63/78] mlp3: scheme=loco model=pls mode=physical
+[64/78] mlp3: scheme=loco model=pls mode=conditions
+[65/78] mlp3: scheme=loco model=pls mode=combined
+[66/78] mlp3: scheme=loco model=pls mode=residual
+[67/78] mlp3: scheme=loco model=krr_rbf mode=physical
+[68/78] mlp3: scheme=loco model=krr_rbf mode=conditions
+[69/78] mlp3: scheme=loco model=krr_rbf mode=combined
+[70/78] mlp3: scheme=loco model=krr_rbf mode=residual
+[71/78] mlp3: scheme=loco model=svr_rbf mode=physical
+[72/78] mlp3: scheme=loco model=svr_rbf mode=conditions
+[73/78] mlp3: scheme=loco model=svr_rbf mode=combined
+[74/78] mlp3: scheme=loco model=svr_rbf mode=residual
+[75/78] mlp3: scheme=loco model=mlp mode=physical
+[76/78] mlp3: scheme=loco model=mlp mode=conditions
+[77/78] mlp3: scheme=loco model=mlp mode=combined
+[78/78] mlp3: scheme=loco model=mlp mode=residual
+
+Top results by validation scheme (pooled MAPE):
+
+condition
+     model feature_mode  pooled_mape  pooled_log_r2  pooled_spearman  macro_fold_mape
+   svr_rbf     physical    40.922490       0.701372         0.860975        40.973372
+   svr_rbf     combined    42.911902       0.702033         0.879961        42.972299
+   krr_rbf     residual    43.541560       0.738190         0.865777        43.593719
+   krr_rbf     physical    45.425996       0.605681         0.807507        45.426779
+   krr_rbf     combined    49.934969       0.554838         0.796059        49.928033
+   svr_rbf     residual    52.203604       0.651271         0.848528        52.291997
+     ridge     physical    53.056605       0.559628         0.802477        53.135607
+     ridge     combined    54.814084       0.514509         0.795143        54.894556
+elasticnet     residual    57.021588       0.512661         0.786979        57.093681
+       pls     combined    57.711704       0.557061         0.767137        57.772253
+
+loco
+     model feature_mode  pooled_mape  pooled_log_r2  pooled_spearman  macro_fold_mape
+   krr_rbf     physical    67.308972      -0.418010         0.389291        78.081380
+   krr_rbf     combined    68.059269      -0.701003         0.313122        79.698171
+       pls     combined    87.370095       0.234508         0.441908        96.027978
+     ridge     combined    94.616701       0.073881         0.268225       116.021627
+     ridge     residual   104.966018       0.068762         0.423073       122.161514
+     ridge     physical   105.537209       0.223694         0.567482       122.025658
+       pls     physical   106.018102       0.131106         0.418197       133.347410
+elasticnet     combined   106.045191      -0.196326         0.117018       137.117469
+     ridge  interaction   106.074887      -0.062287         0.251518       138.478312
+       pls     residual   109.536136       0.126342         0.420638       139.794155
+
+within
+     model feature_mode  pooled_mape  pooled_log_r2  pooled_spearman  macro_fold_mape
+   svr_rbf     combined    28.626588       0.844895         0.913903        28.566236
+   svr_rbf     physical    28.642099       0.854206         0.917904        28.576700
+   krr_rbf     combined    30.365393       0.786727         0.893324        30.327004
+   krr_rbf     physical    30.862941       0.784081         0.886067        30.827050
+   svr_rbf     residual    33.887617       0.817389         0.899361        33.772272
+   krr_rbf     residual    33.951821       0.822848         0.898496        33.838687
+       mlp     combined    37.587717       0.690291         0.845790        37.584467
+     ridge     physical    40.709594       0.715759         0.859300        40.669958
+elasticnet     physical    40.866054       0.740258         0.854825        40.817728
+       pls     physical    40.933509       0.746539         0.856199        40.899900
+
+Saved results to /zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/src/inference_analysis/oracle_benchmark/mlp3

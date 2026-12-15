@@ -1,0 +1,49 @@
+{
+  "input": "/work3/s214728/battery-predictions/models/inference_results/pca_v1/experimental_inference_pca14_all.csv",
+  "output_dir": "/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/src/inference_analysis/pca_conditions_oracle",
+  "purpose": "canonical-chemistry PCA+conditions information sufficiency benchmark",
+  "n_cells": 295,
+  "populations": [
+    "25R",
+    "HG2",
+    "M1A",
+    "MJ1",
+    "PA",
+    "PBC",
+    "PD",
+    "VTC5A",
+    "VTC6"
+  ],
+  "min_cells": 6,
+  "pca_definition": "PC(EFC0) + absolute PC change to EFC50",
+  "condition_encoding": "raw",
+  "condition_raw_features": [
+    "temperature_C",
+    "charge_c_rate",
+    "discharge_c_rate"
+  ],
+  "condition_transformed_features": [
+    "temperature_C",
+    "charge_c_rate",
+    "discharge_c_rate"
+  ],
+  "feature_modes": [
+    "pca",
+    "conditions",
+    "combined",
+    "residual"
+  ],
+  "models": [
+    "ridge",
+    "pls",
+    "krr_rbf",
+    "svr_rbf"
+  ],
+  "schemes": [
+    "cell"
+  ],
+  "target": "log10",
+  "validation": "separate nested CV inside each canonical chemistry population; source families sharing chemistry are pooled; no cross-chemistry training for cell scheme",
+  "residual_definition": "Ridge condition baseline + PCA residual model",
+  "random_state": 0
+}

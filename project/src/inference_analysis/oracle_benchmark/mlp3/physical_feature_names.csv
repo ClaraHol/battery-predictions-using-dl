@@ -1,0 +1,29 @@
+feature_index,feature_name
+0,efc50::D_s_n [m2/s]
+1,efc50::D_s_p [m2/s]
+2,efc50::k_n [(A/m2)(mol/m3)^(-1.5)]
+3,efc50::k_p [(A/m2)(mol/m3)^(-1.5)]
+4,efc50::D_e
+5,efc50::sigma_e [S/m]
+6,efc50::R_f [ohm*m^2]
+7,efc50::eps_s_n
+8,efc50::eps_s_p
+9,efc50::theta_h_n
+10,efc50::theta_l_n
+11,efc50::theta_h_p
+12,efc50::theta_l_p
+13,efc50::theta_off
+14,abs_delta::D_s_n [m2/s]
+15,abs_delta::D_s_p [m2/s]
+16,abs_delta::k_n [(A/m2)(mol/m3)^(-1.5)]
+17,abs_delta::k_p [(A/m2)(mol/m3)^(-1.5)]
+18,abs_delta::D_e
+19,abs_delta::sigma_e [S/m]
+20,abs_delta::R_f [ohm*m^2]
+21,abs_delta::eps_s_n
+22,abs_delta::eps_s_p
+23,abs_delta::theta_h_n
+24,abs_delta::theta_l_n
+25,abs_delta::theta_h_p
+26,abs_delta::theta_l_p
+27,abs_delta::theta_off

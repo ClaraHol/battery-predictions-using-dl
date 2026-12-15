@@ -1,0 +1,6 @@
+representation,path,paired_cells_before_validity,valid_uncensored_cells,common_intersection_cells,dimension_per_state,dimension_per_cell
+mlp_physics,/work3/s214728/battery-predictions/models/inference_results/mlp_v3/experimental_inference_mlp3_all.csv,349,281,280,14,28
+nsf_physics,/work3/s214728/battery-predictions/models/inference_results/nsf_v3_direct/experimental_inference_nsf3_all.csv,349,281,280,14,28
+pca14,/work3/s214728/battery-predictions/models/inference_results/pca_v1/experimental_inference_pca14_all.csv,348,295,280,14,28
+embedded100,/work3/s214728/battery-predictions/models/inference_results/raw_v1/experimental_inference_raw100_all.csv,348,295,280,100,200
+voltage_duration101,/work3/s214728/battery-predictions/models/inference_results/voltage_duration_v1/experimental_inference_voltage_duration101_all.csv,348,295,280,101,202

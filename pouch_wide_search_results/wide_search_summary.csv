@@ -1,0 +1,3 @@
+model,alpha_f_sbi,C_f_ope,epsilon_f_ope,l1_ratio,public_cv_cell_mape,pouch_cell_mape,pouch_group_mape,public_cv_cell_mape_percent,pouch_cell_mape_percent,pouch_group_mape_percent
+published_parameters,0.8,1.4,0.2,0.8,1.663701848058596,0.09125813092457195,0.06348926662201909,166.3701848058596,9.125813092457195,6.348926662201909
+wide_grid_public_cv_best,0.1,0.05,0.2,0.0,1.570887091570892,0.3141368619401233,0.3728612826296267,157.0887091570892,31.41368619401233,37.28612826296267

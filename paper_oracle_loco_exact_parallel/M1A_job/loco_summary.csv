@@ -1,0 +1,2 @@
+heldout,alpha_f_sbi,C_f_ope,epsilon_f_ope,l1_ratio,cv_cell_mape,cell_mape,group_mape,group_metric,n_test_cells,n_test_condition_groups,n_raw_training_clusters,n_retained_training_clusters,reproduction_control
+M1A,1.1,1.4,0.2,0.4,0.6017867327551241,1.010130712321748,0.7242348914213038,operating_condition_clusters,30,4,96,8,False

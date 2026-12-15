@@ -1,0 +1,45 @@
+{
+  "input": "/work3/s214728/battery-predictions/models/inference_results/mlp_v3/experimental_inference_mlp3_all.csv",
+  "name": "mlp3",
+  "n_cells": 281,
+  "population_counts": {
+    "25R": 6,
+    "HG2": 22,
+    "M1A": 18,
+    "MJ1": 60,
+    "POUCH": 109,
+    "VTC5A": 45,
+    "VTC6": 21
+  },
+  "n_condition_groups": 71,
+  "target": "log10",
+  "models": [
+    "ridge",
+    "elasticnet",
+    "pls",
+    "krr_rbf",
+    "svr_rbf",
+    "mlp"
+  ],
+  "feature_modes": [
+    "physical",
+    "conditions",
+    "combined",
+    "residual",
+    "interaction"
+  ],
+  "schemes": [
+    "within",
+    "condition",
+    "loco"
+  ],
+  "quick": false,
+  "resume": true,
+  "nsf_outliers_removed": false,
+  "condition_group_definition": {
+    "temperature_bin_C": 5.0,
+    "charge_c_rate_bin": 0.25,
+    "discharge_c_rate_bin": 0.25,
+    "soc_bin_pct_if_available": 5.0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "chemistry": "PD",
+  "model": "MLP",
+  "split": "exact train/validation split reconstructed from training seed",
+  "n_training": 2696,
+  "n_validation": 299,
+  "mean_train_mae_normalized": 0.199332569320163,
+  "mean_validation_mae_normalized": 0.2097438823775032,
+  "mean_mae_generalization_gap": 0.010411313057340194,
+  "mean_train_r2_normalized": 0.278116639687418,
+  "mean_validation_r2_normalized": 0.21780806287822063,
+  "mean_r2_generalization_gap": 0.06030857680919738
+}

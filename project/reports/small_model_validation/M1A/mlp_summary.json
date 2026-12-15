@@ -1,0 +1,13 @@
+{
+  "chemistry": "M1A",
+  "model": "MLP",
+  "split": "exact train/validation split reconstructed from training seed",
+  "n_training": 2697,
+  "n_validation": 299,
+  "mean_train_mae_normalized": 0.21535074666269208,
+  "mean_validation_mae_normalized": 0.2197210643998752,
+  "mean_mae_generalization_gap": 0.0043703177371831325,
+  "mean_train_r2_normalized": 0.19496600594323202,
+  "mean_validation_r2_normalized": 0.15458150629851322,
+  "mean_r2_generalization_gap": 0.040384499644718796
+}

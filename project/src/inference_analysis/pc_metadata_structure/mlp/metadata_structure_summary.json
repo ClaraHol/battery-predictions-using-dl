@@ -1,0 +1,24 @@
+{
+  "label": "MLP3",
+  "n_cells": 349,
+  "excluded_cells": [],
+  "pc1_explained": 0.2888945699729958,
+  "pc2_explained": 0.162772039642767,
+  "pc1_pc2_cumulative": 0.45166660961576277,
+  "full_space": {
+    "n_pcs": 28.0,
+    "chemistry_r2": 0.6520155521925138,
+    "conditions_linear_r2": 0.12162688453289217,
+    "conditions_quadratic_r2": 0.21351817562232145,
+    "chemistry_plus_conditions_linear_r2": 0.6602199563616351,
+    "chemistry_plus_conditions_quadratic_r2": 0.6756199179595204,
+    "unique_chemistry_over_quadratic_conditions": 0.4621017423371989,
+    "unique_conditions_over_chemistry_quadratic": 0.02360436576700653,
+    "shared_chemistry_condition_fraction": 0.18991380985531492,
+    "chemistry_specific_condition_model_r2": 0.7370122570971223,
+    "condition_increment_with_chemistry_specific_slopes": 0.08499670490460842,
+    "chemistry_eta2": 0.6520155521925141,
+    "chemistry_silhouette_loco": 0.451504731994337,
+    "chemistry_silhouette_9class": 0.3958740952583092
+  }
+}

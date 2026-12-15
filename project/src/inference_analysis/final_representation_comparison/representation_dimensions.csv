@@ -1,0 +1,6 @@
+representation,dimension
+mlp_physics,28
+nsf_physics,28
+pca14,28
+embedded100,200
+voltage_duration101,202

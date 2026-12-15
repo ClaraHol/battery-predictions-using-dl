@@ -1,0 +1,47 @@
+{
+  "cells_by_chemistry": {
+    "25R": 6,
+    "HG2": 22,
+    "M1A": 18,
+    "MJ1": 60,
+    "PA": 18,
+    "PBC": 83,
+    "PD": 8,
+    "VTC5A": 59,
+    "VTC6": 21
+  },
+  "censored_lifetimes_excluded": true,
+  "distance_metrics": [
+    "euclidean",
+    "whitened"
+  ],
+  "k_values": [
+    1,
+    3,
+    5
+  ],
+  "lifetime_target": "cycle_life_efc",
+  "max_neighbors": 10,
+  "n_chemistries": 9,
+  "n_uncensored_cells": 295,
+  "pca_file": "/work3/s214728/battery-predictions/models/inference_results/pca_v1/experimental_inference_pca14_all.csv",
+  "pca_model": "/work3/s214728/battery-predictions/models/inference_results/pca_v1/encoded_observation_pca14.npz",
+  "permutations": 2000,
+  "primary_interpretation": "Inspect proximity_summary.csv and local_ambiguity_cases.csv. If the closest PCA neighbours still have large lifetime ratios, early voltage observations do not cleanly determine lifetime.",
+  "purpose": "test whether local proximity in early-voltage PCA space implies similar lifetime",
+  "representation": "[PC1..PC14 at EFC0, PC1..PC14 at EFC50]",
+  "representation_dimension": 28,
+  "same_condition_definition": "same reported temperature_C, charge_c_rate, discharge_c_rate after 8-decimal numeric rounding",
+  "scopes": [
+    "global",
+    "within_chemistry",
+    "cross_chemistry",
+    "same_chemistry_condition",
+    "cross_chemistry_same_condition"
+  ],
+  "whitening": {
+    "method": "saved_pca_explained_variance",
+    "model_found": true,
+    "requested_model": "/work3/s214728/battery-predictions/models/inference_results/pca_v1/encoded_observation_pca14.npz"
+  }
+}

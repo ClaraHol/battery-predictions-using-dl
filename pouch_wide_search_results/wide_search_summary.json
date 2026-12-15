@@ -1,0 +1,31 @@
+{
+  "profile": "broad_v1",
+  "n_grid_combinations": 2016,
+  "n_successful": 2016,
+  "published": {
+    "model": "published_parameters",
+    "alpha_f_sbi": 0.8,
+    "C_f_ope": 1.4,
+    "epsilon_f_ope": 0.2,
+    "l1_ratio": 0.8,
+    "public_cv_cell_mape": 1.663701848058596,
+    "pouch_cell_mape": 0.09125813092457195,
+    "pouch_group_mape": 0.06348926662201909,
+    "public_cv_cell_mape_percent": 166.3701848058596,
+    "pouch_cell_mape_percent": 9.125813092457195,
+    "pouch_group_mape_percent": 6.348926662201909
+  },
+  "wide_best": {
+    "model": "wide_grid_public_cv_best",
+    "alpha_f_sbi": 0.1,
+    "C_f_ope": 0.05,
+    "epsilon_f_ope": 0.2,
+    "l1_ratio": 0.0,
+    "public_cv_cell_mape": 1.570887091570892,
+    "pouch_cell_mape": 0.3141368619401233,
+    "pouch_group_mape": 0.3728612826296267,
+    "public_cv_cell_mape_percent": 157.0887091570892,
+    "pouch_cell_mape_percent": 31.41368619401233,
+    "pouch_group_mape_percent": 37.28612826296267
+  }
+}

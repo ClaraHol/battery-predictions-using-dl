@@ -1,0 +1,36 @@
+{
+  "input_file": "/work3/s214728/battery-predictions/models/inference_results/mlp_v3/experimental_inference_mlp3_all.csv",
+  "label": "MLP",
+  "n_source_rows": 698,
+  "n_paired_cells": 349,
+  "n_features": 28,
+  "representation": "14 EFC50 features + 14 abs(EFC50-EFC0) features",
+  "standardization": "per-feature z-score across all paired cells within this inference model",
+  "explained_variance_pc1": 0.2888945699729958,
+  "explained_variance_pc2": 0.162772039642767,
+  "explained_variance_pc3": 0.13883695656579106,
+  "cumulative_variance_first_2": 0.45166660961576277,
+  "cumulative_variance_first_3": 0.5905035661815539,
+  "components_for_80pct": 6,
+  "components_for_90pct": 10,
+  "components_for_95pct": 13,
+  "chemistry_counts": {
+    "VTC5A": 90,
+    "PBC": 90,
+    "MJ1": 71,
+    "HG2": 22,
+    "VTC6": 22,
+    "M1A": 19,
+    "PA": 19,
+    "PD": 10,
+    "25R": 6
+  },
+  "outputs": {
+    "scores": "svd_scores_by_cell.csv",
+    "loadings": "svd_loadings.csv",
+    "variance": "svd_explained_variance.csv",
+    "correlations": "pc_metadata_correlations.csv",
+    "chemistry_silhouette": "chemistry_silhouette_scores.csv",
+    "plots_dir": "plots"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "noise_mode": "both",
+  "noise_sigma": 0.005,
+  "noise_seed": 7,
+  "cell_mape": 0.15240396555283484,
+  "group_mape": 0.10686451775041399,
+  "mean_abs_prediction_change": 50.971107280852685,
+  "median_abs_prediction_change": 53.37732523049357,
+  "mean_relative_prediction_change": 0.12674272019391042,
+  "prediction_change_rmse": 54.70211054981529,
+  "realized_train_noise_rms_sd": 0.004969786222268616,
+  "realized_test_noise_rms_sd": 0.004919346529567721,
+  "n_train_clusters": 8,
+  "n_test_cells": 123,
+  "n_test_groups": 37
+}

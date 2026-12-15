@@ -1,0 +1,3 @@
+model,n_cells,pc1_explained_pct,pc1_pc2_cumulative_pct,pc1_pc3_cumulative_pct,components_for_80pct,components_for_90pct,components_for_95pct
+MLP,349,28.88945699729958,45.16666096157628,59.050356618155384,6,10,13
+NSF_direct,349,27.152881940637553,47.51841298777805,59.93391140331309,6,10,12

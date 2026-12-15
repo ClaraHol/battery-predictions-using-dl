@@ -29,8 +29,8 @@ INTERPRETER = "paper"
 
 DATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
 METADATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
-OUT_DIR = Path(f"/work3/claho/battery_models/oracle/{INTERPRETER.lower()}")
-
+# OUT_DIR = Path(f"/work3/claho/battery_models/oracle/{INTERPRETER.lower()}")
+OUT_DIR = Path("project/models/Results_For_Email")
 METADATA_ALL = "oracle_train84_plus_pouch123_metadata(1).csv"
 METADATA_CLEANED = "public_cell_metadata_cleaned_released_exact.csv"
 FEATURE_FILE = "experimental_inference_released_exact.csv"

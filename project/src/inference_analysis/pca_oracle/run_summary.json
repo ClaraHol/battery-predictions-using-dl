@@ -1,0 +1,64 @@
+{
+  "input": "/work3/s214728/battery-predictions/models/inference_results/pca_v1/experimental_inference_pca14_all.csv",
+  "output_dir": "/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/src/inference_analysis/pca_oracle",
+  "inference": "pca14",
+  "n_cells": 295,
+  "cells_by_population": {
+    "25R": 6,
+    "HG2": 22,
+    "M1A": 18,
+    "MJ1": 60,
+    "POUCH": 109,
+    "VTC5A": 59,
+    "VTC6": 21
+  },
+  "state_features": [
+    "pc01_feature",
+    "pc02_feature",
+    "pc03_feature",
+    "pc04_feature",
+    "pc05_feature",
+    "pc06_feature",
+    "pc07_feature",
+    "pc08_feature",
+    "pc09_feature",
+    "pc10_feature",
+    "pc11_feature",
+    "pc12_feature",
+    "pc13_feature",
+    "pc14_feature"
+  ],
+  "physical_definition": "14 PC(EFC0) + abs(14 PC(EFC50)-14 PC(EFC0))",
+  "pca_basis": "precomputed globally by extract_features_pcav1.py; Oracle does not refit PCA",
+  "target": "log10",
+  "schemes": [
+    "within",
+    "condition",
+    "loco"
+  ],
+  "models": [
+    "ridge",
+    "elasticnet",
+    "pls",
+    "krr_rbf",
+    "svr_rbf",
+    "mlp"
+  ],
+  "feature_modes": [
+    "physical",
+    "conditions",
+    "combined",
+    "residual",
+    "interaction"
+  ],
+  "condition_features": [
+    "temperature_C",
+    "charge_c_rate",
+    "discharge_c_rate"
+  ],
+  "condition_grouping": "temperature nearest 5 C; charge/discharge nearest 0.25 C; SOC nearest 5% when available",
+  "residual_definition": "Ridge(alpha=1) condition baseline + selected PCA residual model",
+  "interaction_definition": "Ridge on [PCA28, conditions3, PCA28 x conditions3]",
+  "random_state": 0,
+  "quick": false
+}

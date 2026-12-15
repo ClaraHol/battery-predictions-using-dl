@@ -1,0 +1,16 @@
+{
+  "heldout": "VTC6",
+  "alpha_f_sbi": 0.8,
+  "C_f_ope": 1.4,
+  "epsilon_f_ope": 0.2,
+  "l1_ratio": 0.7999999999999999,
+  "cv_cell_mape": 0.6690027282668448,
+  "cell_mape": 2.0632161331716485,
+  "group_mape": 2.1535941615514607,
+  "group_metric": "operating_condition_clusters",
+  "n_test_cells": 21,
+  "n_test_condition_groups": 6,
+  "n_raw_training_clusters": 96,
+  "n_retained_training_clusters": 11,
+  "reproduction_control": false
+}

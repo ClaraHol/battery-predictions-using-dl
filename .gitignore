@@ -1,6 +1,6 @@
 # Virtual enviroment
 .venv
-
+.venv_reproduction
 project/models/
 outputs/
 # Byte-compiled / optimized / DLL files

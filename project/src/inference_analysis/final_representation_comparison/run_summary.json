@@ -1,0 +1,65 @@
+{
+  "purpose": "final matched comparison of inferred, PCA, paper-embedded raw, and voltage+duration representations",
+  "representation_form": "states",
+  "schemes": [
+    "within",
+    "loco"
+  ],
+  "models": [
+    "ridge",
+    "pls",
+    "krr_rbf",
+    "svr_rbf"
+  ],
+  "target": "log10",
+  "conditions": [
+    "temperature_C",
+    "charge_c_rate",
+    "discharge_c_rate"
+  ],
+  "common_intersection_cells_before_min_population_filter": 280,
+  "analysis_cells": 280,
+  "populations": [
+    "25R",
+    "HG2",
+    "M1A",
+    "MJ1",
+    "PA",
+    "PBC",
+    "PD",
+    "VTC5A",
+    "VTC6"
+  ],
+  "validation": {
+    "within": "nested held-out-cell K-fold independently within chemistry",
+    "loco": "leave-one-chemistry-out; inner tuning leaves one training chemistry out"
+  },
+  "input_paths": {
+    "mlp_physics": "/work3/s214728/battery-predictions/models/inference_results/mlp_v3/experimental_inference_mlp3_all.csv",
+    "nsf_physics": "/work3/s214728/battery-predictions/models/inference_results/nsf_v3_direct/experimental_inference_nsf3_all.csv",
+    "pca14": "/work3/s214728/battery-predictions/models/inference_results/pca_v1/experimental_inference_pca14_all.csv",
+    "embedded100": "/work3/s214728/battery-predictions/models/inference_results/raw_v1/experimental_inference_raw100_all.csv",
+    "voltage_duration101": "/work3/s214728/battery-predictions/models/inference_results/voltage_duration_v1/experimental_inference_voltage_duration101_all.csv"
+  },
+  "physical_features": [
+    "D_s_n [m2/s]_feature",
+    "D_s_p [m2/s]_feature",
+    "k_n [(A/m2)(mol/m3)^(-1.5)]_feature",
+    "k_p [(A/m2)(mol/m3)^(-1.5)]_feature",
+    "D_e_feature",
+    "sigma_e [S/m]_feature",
+    "R_f [ohm*m^2]_feature",
+    "eps_s_n_feature",
+    "eps_s_p_feature",
+    "theta_h_n_feature",
+    "theta_l_n_feature",
+    "theta_h_p_feature",
+    "theta_l_p_feature",
+    "theta_off_feature"
+  ],
+  "notes": [
+    "All representations are evaluated on the exact same valid cell intersection.",
+    "The primary states form preserves both EFC0 and EFC50 states without an absolute-difference transform.",
+    "Conditions-only is evaluated once as a common control."
+  ]
+}

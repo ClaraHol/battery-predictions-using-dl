@@ -1,0 +1,46 @@
+{
+  "purpose": "within-chemistry upper-bound diagnostic for information in EFC0/EFC50 encoded curves",
+  "input": "/work3/s214728/battery-predictions/models/inference_results/raw_v1/experimental_inference_raw100_all.csv",
+  "output_dir": "/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project/src/inference_analysis/raw_curve_information",
+  "n_cells": 295,
+  "populations": [
+    "25R",
+    "HG2",
+    "M1A",
+    "MJ1",
+    "PA",
+    "PBC",
+    "PD",
+    "VTC5A",
+    "VTC6"
+  ],
+  "excluded_populations": [],
+  "cells_by_population": {
+    "25R": 6,
+    "HG2": 22,
+    "M1A": 18,
+    "MJ1": 60,
+    "PA": 18,
+    "PBC": 83,
+    "PD": 8,
+    "VTC5A": 59,
+    "VTC6": 21
+  },
+  "representations": {
+    "states": "100-D EFC0 + 100-D EFC50",
+    "change": "100-D EFC0 + signed 100-D (EFC50-EFC0)"
+  },
+  "models": [
+    "dummy",
+    "ridge",
+    "pls",
+    "krr_rbf",
+    "mlp"
+  ],
+  "target": "log10",
+  "outer_validation": "separate KFold held-out-cell CV inside each population; no other populations in training",
+  "inner_validation": "KFold only within the outer-training cells of the same population",
+  "random_state": 0,
+  "min_cells": 6,
+  "quick": false
+}

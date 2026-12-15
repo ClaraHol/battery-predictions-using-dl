@@ -1,0 +1,13 @@
+{
+  "chemistry": "HG2",
+  "model": "MLP",
+  "split": "exact train/validation split reconstructed from training seed",
+  "n_training": 2696,
+  "n_validation": 299,
+  "mean_train_mae_normalized": 0.19887482188958164,
+  "mean_validation_mae_normalized": 0.20218937846645924,
+  "mean_mae_generalization_gap": 0.0033145565768775975,
+  "mean_train_r2_normalized": 0.2774129858087198,
+  "mean_validation_r2_normalized": 0.22914313359435418,
+  "mean_r2_generalization_gap": 0.04826985221436564
+}

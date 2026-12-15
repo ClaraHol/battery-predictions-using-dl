@@ -1,0 +1,13 @@
+{
+  "chemistry": "PBC",
+  "model": "MLP",
+  "split": "exact train/validation split reconstructed from training seed",
+  "n_training": 2695,
+  "n_validation": 299,
+  "mean_train_mae_normalized": 0.19426125059415755,
+  "mean_validation_mae_normalized": 0.19302696081763016,
+  "mean_mae_generalization_gap": -0.0012342897765273975,
+  "mean_train_r2_normalized": 0.3045046289121599,
+  "mean_validation_r2_normalized": 0.27402220825905504,
+  "mean_r2_generalization_gap": 0.030482420653104858
+}
