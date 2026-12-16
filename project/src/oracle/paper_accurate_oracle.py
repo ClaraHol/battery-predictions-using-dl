@@ -124,7 +124,7 @@ def fit_paper_feature_scaler(
     zero_std = np.isclose(std, 0)
     if np.any(zero_std):
         bad = np.where(zero_std)[0].tolist()
-        raise ValueError(f"Zero-variance SBI feature(s): {bad}")
+        raise ValueError(f"Zero-variance SBI feature(s): {bad}, {train_X.shape=}, {test_X.shape=}, {scaler_data[:, 0]=}")
 
     return {"mean": mean, "std": std}
 

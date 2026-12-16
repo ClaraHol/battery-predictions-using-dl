@@ -9,7 +9,7 @@ import pandas as pd
 import torch
 from sbi import utils
 from sbi.utils.user_input_checks import process_prior
-from derived_features import add_derived_features
+from project.src.inferencer.derived_features import add_derived_features
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(PROJECT_ROOT))

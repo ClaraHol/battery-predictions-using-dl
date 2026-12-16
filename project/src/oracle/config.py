@@ -35,7 +35,7 @@ def get_paths(interpreter):
     else:
         metadata_all = "metadata_combined.csv"
         metadata_cleaned = "metadata_cleaned.csv"
-        feature_file = f"experimental_inference_{interpreter}_clara.csv"
+        feature_file = f"experimental_inference_other_{interpreter}_production.csv"
 
 
     return out_dir, metadata_all, metadata_cleaned, feature_file

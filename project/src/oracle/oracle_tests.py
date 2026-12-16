@@ -1,71 +1,36 @@
 import numpy as np
 import pandas as pd
 
-from pathlib import Path
+import scipy.stats as stats
 from sklearn import linear_model
 from sklearn.metrics import r2_score, mean_squared_error
 from sklearn.neighbors import NearestNeighbors
-import scipy.stats as stats
+from sklearn.model_selection import KFold
+from sklearn import linear_model
+from sklearn.feature_selection import SelectKBest, mutual_info_regression
 
-from data_loaders import  load_public_lodo_with_pouch, load_leave_one_dataset_out
-from paper_accurate_oracle import train_oracle
+from data_loaders import  load_leave_one_dataset_out, INTERPRETER
+from paper_accurate_oracle import train_oracle, fit_paper_feature_scaler, apply_paper_feature_scaler, select_and_zero_features
+import config
 import matplotlib.pyplot as plt
 
 from joblib import Parallel, delayed, parallel_config
 import contextlib
 import io
 import optuna
+import warnings
 
-from sklearn.model_selection import KFold
 
 
-optuna.logging.set_verbosity(optuna.logging.ERROR)
+
+
+#optuna.logging.set_verbosity(optuna.logging.ERROR)
 
 # =============================================================================
 # Configuration
 # =============================================================================
 
-INTERPRETER = "paper"
-
-DATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
-METADATA_ROOT = Path("/work3/claho/battery_datasets/DL_data")
-# OUT_DIR = Path(f"/work3/claho/battery_models/oracle/{INTERPRETER.lower()}")
-OUT_DIR = Path("project/models/Results_For_Email")
-METADATA_ALL = "oracle_train84_plus_pouch123_metadata(1).csv"
-METADATA_CLEANED = "public_cell_metadata_cleaned_released_exact.csv"
-FEATURE_FILE = "experimental_inference_released_exact.csv"
-
-BASE_FEATURE_COUNT = 14
-FINAL_FEATURE_COUNT = 28
-
-# Intentional oracle diagnostic choices.
-HOLDOUT_PER_GROUP = 0
-MIN_TRAIN_CELLS_PER_GROUP = 7
-
-# Paper/released-model hyperparameters.
-ALPHA_SBI = 0.8
-C_SVR = 1.4
-EPSILON_F_OPE = 0.2
-L1_RATIO = 0.8
-
-# "released_code" reproduces the supplied paper code's actual MI-zeroing rule:
-#     feat_ex = argsort(-scores)[n_train - 1:]
-#     X[:, feat_ex] = 0
-# so approximately min(n_train - 1, n_features) top-ranked features remain.
-#
-# "top_k" uses the apparent SelectKBest intention (10/5/3/1 retained features).
-FEATURE_SELECTION_MODE = "released_code"
-
-# The released code computes SBI feature normalization from train + test features.
-# This is transductive (test-distribution leakage, but no test labels).
-# True = code-faithful; False = clean train-only normalization.
-PAPER_TRANSDUCTIVE_SCALING = True
-
-# The released code does not set random_state for mutual_info_regression.
-# None is code-faithful. Set 0 for deterministic MI scores.
-MI_RANDOM_STATE = None
-
-RANDOM_STATE = 2
+OUT_DIR, METADATA_ALL, METADATA_CLEANED, FEATURE_FILE = config.get_paths(INTERPRETER)
 
 def knn_analysis(group1, group2, group1_features, group2_features):
 
@@ -101,7 +66,7 @@ def knn_analysis(group1, group2, group1_features, group2_features):
 
     else:    
         plt.scatter(neighbor_analysis["feature_distance"], np.log(neighbor_analysis["life_ratio"]), label = group2["cell_id"].iloc[0].split("_")[1])
-    
+
     plt.xlabel("Feature distance")
     plt.ylabel("Life ratio")
     plt.legend()
@@ -113,27 +78,17 @@ def knn_analysis(group1, group2, group1_features, group2_features):
 
 
     print(group2[["cell_id", "cycle_life", "prediction", "loss"]].sort_values("loss", ascending=False))
-    return
+    return 
 
 def loo_elasticnet_validation(
     data_train,
     feature_columns,
-    alpha_sbi=ALPHA_SBI,
-    l1_ratio=L1_RATIO,
-    transductive_scaling=PAPER_TRANSDUCTIVE_SCALING,
+    alpha_sbi=config.ALPHA_SBI,
+    l1_ratio=config.L1_RATIO,
+    transductive_scaling=config.PAPER_TRANSDUCTIVE_SCALING,
 ):
     """
-    Leave-one-cell-out validation of ONLY the base ElasticNet.
-
-    For each cell:
-      1. Hold out that cell.
-      2. Use the remaining cells from the SAME operational-condition group
-         to train the ElasticNet.
-      3. Apply the paper's feature scaling.
-      4. Apply the paper/released-code feature-selection behavior.
-      5. Predict the held-out cell directly with the ElasticNet.
-
-    The SVR/meta-predictor is never used.
+    Leave-one-cell-out validation of ONLY the base ElasticNet. The SVR/meta-predictor is never used.
 
     Parameters
     ----------
@@ -186,7 +141,7 @@ def loo_elasticnet_validation(
         train_group = data_train[(data_train["group_id"] == group_id) & (data_train.index != test_idx)].copy()
 
         # Match the paper requirement: at least 7 cells to fit a base predictor
-        if len(train_group) < MIN_TRAIN_CELLS_PER_GROUP:
+        if len(train_group) < config.MIN_TRAIN_CELLS_PER_GROUP:
             print(
                 f"Skipping {test_cell['cell_id'].iloc[0]}: "
                 f"group {group_id} has only {len(train_group)} "
@@ -204,7 +159,7 @@ def loo_elasticnet_validation(
 
         else:
             # Clean LOO: held-out cell does NOT influence normalization.
-            
+
             # Fit scaling on all non-held-out cells, consistent with the
             # global feature-normalization stage of the paper.
             scale_train = data_train.drop(index=test_idx)
@@ -238,7 +193,7 @@ def loo_elasticnet_validation(
         y_train = train_group_scaled["cycle_life"].to_numpy(dtype=float)
 
         # Same feature-selection / zeroing used by paper-accurate oracle
-        X_train = select_and_zero_features(X_train, y_train, mode=FEATURE_SELECTION_MODE)
+        X_train = select_and_zero_features(X_train, y_train, mode=config.FEATURE_SELECTION_MODE)
 
         model = linear_model.ElasticNet(alpha=alpha_sbi, l1_ratio=l1_ratio, random_state=0)
         model.fit(X_train, y_train)
@@ -323,150 +278,7 @@ def loo_elasticnet_validation(
 
     return results, group_results
 
-def leave_one_dataset_out():
-    df_all = pd.read_csv(METADATA_ROOT / METADATA_ALL)
-    df_cleaned = pd.read_csv(METADATA_ROOT / METADATA_CLEANED)
-
-    public = df_all[df_all["cell_id"].isin(df_cleaned["cell_id"])].copy()
-
-    datasets = sorted(public["source_dataset"].dropna().unique())
-
-    summary = []
-    predictions = {}
-
-    print("\nDatasets:")
-    for dataset in datasets:
-        print(f"  {dataset}")
-
-    for dataset in datasets:
-
-        print("\n" + "=" * 70)
-        print(f"HELD OUT DATASET: {dataset}")
-        print("=" * 70)
-
-        data_train, data_test, feature_columns = (load_public_lodo_data(heldout_dataset=dataset))
-
-        print(f"Training memberships before min-7 filter: {len(data_train)}")
-        print(f"Test memberships: {len(data_test)}")
-        print(f"Test groups: {data_test['group_id'].nunique()}")
-
-        cell_mape, group_mape, df_eval, df_group = (
-            train_oracle(
-                data_train=data_train,
-                test_data=data_test,
-                feature_columns=feature_columns,
-                group_name="group_id",
-                save_outputs=False,
-            )
-        )
-
-        summary.append({
-            "heldout_dataset": dataset,
-            "n_test_cells": len(data_test),
-            "n_test_groups": data_test["group_id"].nunique(),
-            "cell_mape_percent": cell_mape,
-            "group_mape_percent": group_mape,
-        })
-
-        predictions[dataset] = df_eval.copy()
-
-        print(
-            f"\n{dataset}: "
-            f"cell MAPE={cell_mape:.2f}%, "
-            f"group MAPE={group_mape:.2f}%"
-        )
-
-    results = pd.DataFrame(summary)
-
-    print("\n" + "=" * 70)
-    print("LEAVE-ONE-DATASET-OUT RESULTS")
-    print("=" * 70)
-
-    print(results.to_string(index=False, float_format=lambda x: f"{x:.2f}"))
-
-    return results, predictions
-
-def leave_one_dataset_out_with_pouch(exclude_datasets = None):
-
-    df_all = pd.read_csv(METADATA_ROOT / METADATA_ALL)
-    df_cleaned = pd.read_csv(METADATA_ROOT / METADATA_CLEANED)
-    
-    if exclude_datasets is not None:
-        exclude_datasets = {x.lower() for x in exclude_datasets}
-        df_all = df_all[~df_all["source_dataset"].str.lower().isin(exclude_datasets)].copy()
-
-        # Not strictly necessary, but keeps cleaned metadata consistent
-        df_cleaned = df_cleaned[~df_cleaned["source_dataset"].str.lower().isin(exclude_datasets)].copy()
-
-    public = df_all[df_all["cell_id"].isin(df_cleaned["cell_id"])].copy()
-
-    datasets = sorted(public["source_dataset"].dropna().unique())
-
-    summary = []
-    predictions = {}
-
-    for dataset in datasets:
-
-        print("\n" + "=" * 72)
-        print(f"HELD OUT PUBLIC DATASET: {dataset} (POUCH INCLUDED IN TRAINING)")
-        print("=" * 72)
-
-        data_train, data_test, feature_columns = load_public_lodo_with_pouch(heldout_dataset=dataset)
-    
-
-        print("\nTraining composition:")
-        print(data_train["source_dataset"].value_counts().sort_index())
-
-        print(f"\nTraining memberships before min-7 filter: {len(data_train)}")
-        print(f"Test memberships: {len(data_test)}")
-        print(f"Test groups: {data_test['group_id'].nunique()}")
-
-        
-
-        cell_mape, group_mape, df_eval, df_group = (
-            train_oracle(
-                data_train=data_train,
-                test_data=data_test,
-                feature_columns=feature_columns,
-                group_name="group_id",
-                save_outputs=False,
-            )
-        )
-        knn_analysis(data_train, data_test, feature_columns)
-
-        summary.append({
-            "heldout_dataset": dataset,
-            "pouch_in_training": True,
-            "n_train_memberships_before_filter": len(data_train),
-            "n_test_cells": len(data_test),
-            "n_test_groups": data_test["group_id"].nunique(),
-            "cell_mape_percent": cell_mape,
-            "group_mape_percent": group_mape,
-        })
-
-        predictions[dataset] = df_eval.copy()
-
-        print(
-            f"\n{dataset}: "
-            f"cell MAPE={cell_mape:.2f}%, "
-            f"group MAPE={group_mape:.2f}%"
-        )
-
-    results = pd.DataFrame(summary)
-
-    print("\n" + "=" * 72)
-    print("LODO + POUCH TRAINING RESULTS")
-    print("=" * 72)
-
-    print(results.to_string(index=False, float_format=lambda x: f"{x:.2f}"))
-
-    return results, predictions
-
-def matched_condition_mean_baseline(
-    data_train,
-    data_test,
-    min_train_cells=7,
-):
+def matched_condition_mean_baseline(data_train, data_test, min_train_cells=7):
     """
     Baseline:
       1. Keep training groups with >= min_train_cells.
@@ -564,7 +376,7 @@ def matched_condition_mean_baseline(
     # Cell-level error
     # ---------------------------------------------------------
     matched["ape_percent"] = 100 * np.abs(matched["cycle_life"] - matched["prediction"]) / matched["cycle_life"]
-    
+
 
     cell_mape = matched["ape_percent"].mean()
 
@@ -591,7 +403,7 @@ def matched_condition_mean_baseline(
 
     group_results["group_ape_percent"] = 100 * np.abs(group_results["true_mean"] - group_results["predicted_mean"]) / group_results["true_mean"]
     group_mape = group_results["group_ape_percent"].mean()
-    
+
 
     # ---------------------------------------------------------
     # Print useful summary
@@ -622,6 +434,10 @@ def matched_condition_mean_baseline(
     }
 
 def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
+
+
+
+
     """
     Run the complete nested LODO procedure for one held-out dataset.
 
@@ -638,14 +454,7 @@ def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
         print(f"HELD OUT DATASET: {dataset}")
         print("=" * 80)
 
-        (
-            data_train,
-            data_test,
-            feature_columns,
-            evaluation_group,
-        ) = load_leave_one_dataset_out(
-            heldout_dataset=dataset
-        )
+        data_train, data_test, feature_columns, evaluation_group = load_leave_one_dataset_out(heldout_dataset=dataset)
 
         print("\nTraining composition:")
         print(data_train["source_dataset"].value_counts().sort_index())
@@ -694,10 +503,10 @@ def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
         else:
 
             best_params = {
-                "alpha_sbi": ALPHA_SBI,
-                "C_svr": C_SVR,
-                "epsilon_f_ope": EPSILON_F_OPE,
-                "l1_ratio": L1_RATIO,
+                "alpha_sbi": config.ALPHA_SBI,
+                "C_svr": config.C_SVR,
+                "epsilon_f_ope": config.EPSILON_F_OPE,
+                "l1_ratio": config.L1_RATIO,
             }
 
             best_cv_mape = np.nan
@@ -712,7 +521,7 @@ def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
             df_eval,
             df_group,
         ) = train_oracle(
-            data_train=data_train,
+            train_data=data_train,
             test_data=data_test,
             feature_columns=feature_columns,
 
@@ -750,15 +559,11 @@ def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
         "log": log_buffer.getvalue(),
     }
 
-<<<<<<< HEAD
-
-def leave_one_dataset_out_all(
-    optimize_hyperparameters=True,
-    n_trials=192,
-    n_jobs=6,
-):
-=======
 def leave_one_dataset_out_all(optimize_hyperparameters=True, n_trials=192, n_jobs=6):
+
+
+
+
     if INTERPRETER == "paper":
         datasets = [
             "elt_mj1",
@@ -777,32 +582,9 @@ def leave_one_dataset_out_all(optimize_hyperparameters=True, n_trials=192, n_job
             "tum",
             "pouch_test",
         ]
->>>>>>> 8098df5dd26e6b5cb2dfec6f00d33a6f712e82bf
 
-    datasets = [
-        "elt_mj1",
-        "snl_hg2",
-        "snl_m1a",
-        "tongji_25r",
-        "tum_vtc5a",
-        "pouch_test",
-    ]
-
-    with parallel_config(
-        backend="loky",
-        inner_max_num_threads=1,
-    ):
-        outputs = Parallel(
-            n_jobs=n_jobs,
-            verbose=10,
-        )(
-            delayed(_leave_one_dataset_out_worker)(
-                dataset,
-                optimize_hyperparameters,
-                n_trials,
-            )
-            for dataset in datasets
-        )
+    with parallel_config(backend="loky", inner_max_num_threads=1):
+        outputs = Parallel(n_jobs=n_jobs,verbose=10)(delayed(_leave_one_dataset_out_worker)(dataset, optimize_hyperparameters, n_trials) for dataset in datasets)
 
     # =========================================================
     # COLLECT RESULTS
@@ -842,129 +624,7 @@ def leave_one_dataset_out_all(optimize_hyperparameters=True, n_trials=192, n_job
     results.to_csv(f"project/reports/oracle_results/{INTERPRETER}.csv")
 
     return results, predictions, studies
-def leave_one_dataset_out_old(
-    optimize_hyperparameters=True,
-    n_trials=192,
-):
 
-    datasets = ["elt_mj1", "snl_hg2", "snl_m1a", "tongji_25r", "tum_vtc5a", "pouch_test"]
-
-    summary = []
-    predictions = {}
-    studies = {}
-
-    for dataset in datasets:
-
-        print("\n" + "=" * 80)
-        print(f"HELD OUT DATASET: {dataset}")
-        print("=" * 80)
-
-        (
-            data_train,
-            data_test,
-            feature_columns,
-            evaluation_group,
-        ) = load_leave_one_dataset_out(
-            heldout_dataset=dataset
-        )
-
-        print("\nTraining composition:")
-        print(data_train["source_dataset"].value_counts().sort_index())
-        print(f"\nTraining memberships before min-7 filter: {len(data_train)}")
-        print(f"Test memberships: {len(data_test)}")
-        print(f"Test groups: {data_test[evaluation_group].nunique()}")
-
-        # =====================================================
-        # INNER 5-FOLD HYPERPARAMETER SEARCH
-        # =====================================================
-        if optimize_hyperparameters:
-
-            print("\nRunning paper-style 5-fold hyperparameter optimization...")
-
-            (
-                best_params,
-                best_cv_mape,
-                study,
-            ) = optimize_oracle_hyperparameters(
-                data_train=data_train,
-                feature_columns=feature_columns,
-                heldout_dataset=dataset,
-                n_trials=n_trials,
-                random_state=0,
-            )
-
-            studies[dataset] = study
-
-            print("\nBest hyperparameters:")
-            print(f"  alpha_sbi       = {best_params['alpha_sbi']}")
-            print(f"  C_svr           = {best_params['C_svr']}")
-            print(f"  epsilon_f_ope   = {best_params['epsilon_f_ope']}")
-            print(f"  l1_ratio        = {best_params['l1_ratio']}")
-            print(f"  5-fold cell MAPE = {best_cv_mape:.2f}%")
-        
-        else:
-
-            best_params = {
-                "alpha_sbi": ALPHA_SBI,
-                "C_svr": C_SVR,
-                "epsilon_f_ope": EPSILON_F_OPE,
-                "l1_ratio": L1_RATIO,
-            }
-
-            best_cv_mape = np.nan
-
-        # =====================================================
-        # OUTER HELD-OUT DATASET
-        # =====================================================
-        (
-            cell_mape,
-            group_mape,
-            df_eval,
-            df_group,
-        ) = train_oracle(
-            data_train=data_train,
-            test_data=data_test,
-            feature_columns=feature_columns,
-
-            alpha_sbi=best_params["alpha_sbi"],
-            C_svr=best_params["C_svr"],
-            epsilon_f_ope=best_params["epsilon_f_ope"],
-            l1_ratio=best_params["l1_ratio"],
-
-            group_name=evaluation_group,
-            save_outputs=False,
-        )
-
-        predictions[dataset] = df_eval.copy()
-
-        summary.append(
-            {
-                "heldout_dataset": dataset,
-                "alpha_sbi": best_params["alpha_sbi"],
-                "C_svr": best_params["C_svr"],
-                "epsilon": best_params["epsilon_f_ope"],
-                "l1_ratio": best_params["l1_ratio"],
-                "cv_cell_mape_percent": best_cv_mape,
-                "cell_mape_percent": cell_mape,
-                "group_mape_percent": group_mape,
-            }
-        )
-
-        print(
-            f"\n{dataset}: "
-            f"cell MAPE={cell_mape:.2f}%, "
-            f"group MAPE={group_mape:.2f}%"
-        )
-
-    results = pd.DataFrame(summary)
-
-    print("\n" + "=" * 80)
-    print("NESTED LEAVE-ONE-DATASET-OUT RESULTS")
-    print("=" * 80)
-
-    print(results.to_string(index=False, float_format=lambda x: f"{x:.2f}"))
-
-    return results, predictions, studies
 
 
 # =============================================================================
@@ -978,12 +638,7 @@ PAPER_SEARCH_SPACE = {
     "l1_ratio": [0.4, 0.5, 0.6, 0.7, 0.8],
 }
 
-
-def make_inner_5fold_splits(
-    data_train,
-    n_splits=5,
-    random_state=0,
-):
+def make_inner_5fold_splits(data_train, n_splits=5, random_state=0):
     """
     Construct five inner CV folds from the OUTER training data.
 
@@ -1014,10 +669,10 @@ def make_inner_5fold_splits(
     ):
         train_ids = set(unique_cells.iloc[train_idx][split_column])
         val_ids = set(unique_cells.iloc[val_idx][split_column])
-        
+
         inner_train = data_train[data_train[split_column].isin(train_ids)].copy()
         inner_val = data_train[data_train[split_column].isin(val_ids)].copy()
-        
+
         folds.append((inner_train.reset_index(drop=True), inner_val.reset_index(drop=True)))            
 
     return folds
@@ -1057,7 +712,7 @@ def paper_5fold_cv_score(
 
             try:
                 cell_mape, _, _, _ = train_oracle(
-                    data_train=inner_train,
+                    train_data=inner_train,
                     test_data=inner_val,
                     feature_columns=feature_columns,
 
@@ -1082,6 +737,7 @@ def paper_5fold_cv_score(
         fold_mapes.append(cell_mape)
 
     return float(np.mean(fold_mapes))
+
 def optimize_oracle_hyperparameters(
     data_train,
     feature_columns,
@@ -1170,8 +826,6 @@ def optimize_oracle_hyperparameters(
     return best_params, best_cv_mape, study
 
 
-<<<<<<< HEAD
-=======
 
 # =============================================================================
 # Bootstrap feature selection
@@ -1229,11 +883,11 @@ def select_and_zero_features_with_mask(
     elif mode == "top_k":
         keep_mask = selector.get_support()
         X_selected[:, ~keep_mask] = 0.0
-    
+
     elif mode == "keep_all":
         keep_mask = np.ones(X.shape[1], dtype=bool)
-        
-        
+
+
     else:
         raise ValueError(
             f"Unknown mode: {mode}"
@@ -1245,6 +899,7 @@ def select_and_zero_features_with_mask(
 # =============================================================================
 # Fit one base ElasticNet
 # =============================================================================
+
 def fit_base_model_for_bootstrap(X, y, alpha_sbi, l1_ratio, feature_selection_mode=config.FEATURE_SELECTION_MODE, mi_random_state=0,):
     """
     Fit exactly one base predictor.
@@ -1252,7 +907,7 @@ def fit_base_model_for_bootstrap(X, y, alpha_sbi, l1_ratio, feature_selection_mo
     """
 
     X_selected, keep_mask, mi_scores = select_and_zero_features_with_mask(X, y, mode=feature_selection_mode, mi_random_state=mi_random_state)
-   
+
     model = linear_model.ElasticNet(alpha=alpha_sbi, l1_ratio=l1_ratio, random_state=0)
     model.fit(X_selected, y)
 
@@ -1342,7 +997,7 @@ def bootstrap_base_coefficients(
         # ------------------------------------------------------------
 
         meta = group[["temp", "Chrg-rate", "Dchrg-rate"]].drop_duplicates()
-        
+
 
         if len(meta) != 1:
             raise ValueError(f"{group_id} has multiple operating conditions.")
@@ -1357,7 +1012,7 @@ def bootstrap_base_coefficients(
 
         reference_prediction = np.abs(X_full @ reference_coef + reference_intercept)
         reference_mape = 100 * np.mean(np.abs(reference_prediction - y_full) / y_full)
-        
+
 
         # ============================================================
         # Storage
@@ -1418,7 +1073,7 @@ def bootstrap_base_coefficients(
 
             if ref_norm > 1e-12 and boot_norm > 1e-12:
                 cosine_similarity = np.dot(reference_coef,coef) / (ref_norm * boot_norm)
-                
+
             else:
                 cosine_similarity = np.nan
 
@@ -1457,7 +1112,7 @@ def bootstrap_base_coefficients(
         boot_predictions_valid = (boot_predictions[valid])
         boot_mape_valid = (boot_mape[valid])
         boot_group_mean_valid = (boot_group_mean_prediction[valid])
-        
+
         if len(boot_intercepts_valid) == 0:
             continue
 
@@ -1489,7 +1144,7 @@ def bootstrap_base_coefficients(
 
         prediction_cv = prediction_std / (np.abs(prediction_mean) + 1e-12)
         group_mean_prediction_cv = np.nanstd(boot_group_mean_valid, ddof=1)/(np.abs(np.nanmean(boot_group_mean_valid)) + 1e-12)
-        
+
 
         # ============================================================
         # Summary for this operational group
@@ -1570,10 +1225,10 @@ def bootstrap_base_coefficients(
 
     if len(group_summary):
         group_summary = group_summary.sort_values("median_cosine_similarity").reset_index(drop=True)
-        
+
 
     return group_summary, feature_summary, bootstrap_results
-    
+
 def run_bootstrap():
     data_train, data_test, feature_columns, evaluation_group = (load_leave_one_dataset_out(heldout_dataset="pouch_test"))
 
@@ -1606,17 +1261,9 @@ def run_bootstrap():
     #results, predictions, studies = leave_one_dataset_out_all(optimize_hyperparameters=True, n_trials=256, n_jobs=6)      
     return     
 
->>>>>>> 8098df5dd26e6b5cb2dfec6f00d33a6f712e82bf
 def main():
-    results, predictions, studies = leave_one_dataset_out_all(
-        optimize_hyperparameters=True,
-        n_trials=256,
-        n_jobs=6,
-    )      
-    
-    return results, predictions
-
-
+    leave_one_dataset_out_all()
+    return
 
 
 if __name__ == "__main__":

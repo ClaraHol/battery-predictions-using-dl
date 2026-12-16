@@ -1,11 +1,10 @@
-"""Extract experimental EFC0/EFC50 features using the single combined MLP.
+"""Extract experimental EFC0/EFC50 features using chemistry-specific MLP regressors.
 
 Run from any working directory:
-    python project/src/oracle/extract_features_mlp_combined.py
+    python project/src/oracle/extract_features_mlp.py
 
-Uses the 100-dimensional Full_simulations observation preprocessing and the
-shared combined parameter prior saved in mlp_combined.pt. Does not support the
-108-input varied-simulation model.
+Uses the same 100-dimensional observation preprocessing as the original
+Full_simulations MLP training data. Does NOT use the combined MLP.
 """
 import importlib
 import sys
@@ -15,40 +14,45 @@ import numpy as np
 import pandas as pd
 import torch
 from torch import nn
-from derived_features import add_derived_features
+from project.src.inferencer.derived_features import add_derived_features
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
+
 DATA_DIR = Path("/work3/claho/battery_datasets/processed")
 MODEL_DIR = PROJECT_ROOT / "models" / "MLP_models"
-OUTPUT = PROJECT_ROOT / "models" / "inference_results" / "experimental_inference_mlp_combined.csv"
+OUTPUT = PROJECT_ROOT / "src"  / "models" / "inference_results" / "experimental_inference_mlp_clara.csv"
 DEVICE = torch.device("cpu")
 
-# Chemistry: rated capacity (Ah), reference current (A), voltage limits (V)
+# Chemistry: rated capacity (Ah), reference current (A), voltage limits (V),
+# and direction of the reference-performance-test curve used for MLP training.
+# The direction is explicit because the inferred theta_n_init/theta_p_init
+# represent theta_l for charge-trained models and theta_h for discharge-trained
+# models. The current sign is retained for the observation time scale only.
 CHEMISTRY_CONFIG = {
-    "25R": (2.5, -1.25, 2.5, 4.2),
-    "HG2": (3.0, -1.5, 2.5, 4.2),
-    "M1A": (1.1, -0.55, 2.0, 3.6),
-    "MJ1": (3.5, 3.5, 2.5, 4.2),
-    "PA": (74.273, 24.33, 2.75, 4.2),
-    "PBC": (76.0, 25.43, 2.75, 4.2),
-    "PD": (83.456, 28.0, 2.5, 4.15),
-    "VTC5A": (2.5, 2.5, 2.5, 4.25),
-    "VTC6": (3.0, 0.6, 2.5, 4.25),
+    "25R": (2.5, -1.25, 2.5, 4.2, "charge"),
+    "HG2": (3.0, -1.5, 2.5, 4.2, "charge"),
+    "M1A": (1.1, -0.55, 2.0, 3.6, "charge"),
+    "MJ1": (3.5, 3.5, 2.5, 4.2, "discharge"),
+    "PA": (74.273, 24.33, 2.75, 4.2, "discharge"),
+    "PBC": (76.0, 25.43, 2.75, 4.2, "discharge"),
+    "PD": (83.456, 28.0, 2.5, 4.15, "discharge"),
+    "VTC5A": (2.5, 2.5, 2.5, 4.25, "discharge"),
+    "VTC6": (3.0, 0.6, 2.5, 4.25, "discharge"),
 }
 
 SOURCE_TO_CHEMISTRY = {
     "snl_lfp_": "M1A",
     "snl_nmc_": "HG2",
-    "snl_18650_lfp_": "M1A",
-    "snl_18650_nmc_": "HG2",
     "tongji_": "25R",
     "tum_": "VTC5A",
     "cmu_": "VTC6",
     "elt_": "MJ1",
+    "pa_": "PA",
+    "pbc_": "PBC",
+    "pd_": "PD"
 }
-
 
 
 def get_chemistry(cell_id):
@@ -105,50 +109,63 @@ class ResidualNetRegressor(nn.Module):
         return self.final_layer(h)
 
 
-def load_combined_mlp():
-    path = MODEL_DIR / "Combined" / "mlp_combined.pt"
-    checkpoint = torch.load(path, map_location=DEVICE, weights_only=True)
-    state = checkpoint["model_state_dict"]
-    names = list(checkpoint["parameter_names"])
-    low = torch.as_tensor(checkpoint["prior_min"], dtype=torch.float32)
-    high = torch.as_tensor(checkpoint["prior_max"], dtype=torch.float32)
-    if len(names) != len(low) or len(names) != len(high) or not torch.all(high > low):
-        raise ValueError("Combined checkpoint parameter metadata is inconsistent")
-
-    # Verify checkpoint parameter ordering against each chemistry's parameter file.
-    flags_by_chemistry = {}
+def load_all_mlps():
+    models = {}
     for chemistry in CHEMISTRY_CONFIG:
+        path = MODEL_DIR / chemistry / f"mlp_{chemistry}.pt"
+        if not path.is_file():
+            print(f"Missing MLP for {chemistry}: {path}")
+            continue
+
         module = importlib.import_module(
             f"src.simulation.parameters.parameter_{chemistry}"
         )
-        if list(module.params_log) != names:
-            raise ValueError(f"Parameter ordering mismatch: {chemistry}")
-        flags_by_chemistry[chemistry] = list(module.params_log_flag.values())
+        names = list(module.params_log.keys())
+        flags = list(module.params_log_flag.values())
+        checkpoint = torch.load(path, map_location=DEVICE, weights_only=True)
+        state = checkpoint.get("model_state_dict", checkpoint)
 
-    net = ResidualNetRegressor(
-        in_features=100,
-        out_features=len(names),
-        hidden_features=256,
-        num_blocks=9,
-        dropout_probability=0.2,
-        use_batch_norm=True,
-    ).to(DEVICE)
-    net.load_state_dict(state, strict=True)
-    net.eval()
-    print(f"Loaded combined MLP: {path}")
+        # Prefer saved training bounds; otherwise reconstruct from parameter module.
+        module_low = torch.tensor(
+            [limits[0] for limits in module.params_log.values()],
+            dtype=torch.float32,
+        )
+        module_high = torch.tensor(
+            [limits[1] for limits in module.params_log.values()],
+            dtype=torch.float32,
+        )
+        low = torch.as_tensor(checkpoint.get("prior_min", module_low),
+                              dtype=torch.float32)
+        high = torch.as_tensor(checkpoint.get("prior_max", module_high),
+                               dtype=torch.float32)
+        saved_names = checkpoint.get("parameter_names", names)
+        if list(saved_names) != names:
+            raise ValueError(f"Parameter ordering mismatch for {chemistry}")
+        if len(names) != 11 or not torch.all(high > low):
+            raise ValueError(f"Invalid parameters/prior for {chemistry}")
 
-    # Same network and shared prior for all chemistries. Only physical-log
-    # flags and observation normalization are chemistry-dependent.
-    return {
-        chemistry: {
+        # Training architecture: x=100, theta=11, 9 residual blocks, width 256.
+        net = ResidualNetRegressor(
+            in_features=100,
+            out_features=len(names),
+            hidden_features=256,
+            num_blocks=9,
+            dropout_probability=0.2,
+            use_batch_norm=True,
+        ).to(DEVICE)
+        net.load_state_dict(state, strict=True)
+        net.eval()
+
+        models[chemistry] = {
             "net": net,
             "param_names": names,
-            "log_flags": flags_by_chemistry[chemistry],
+            "log_flags": flags,
             "prior_min": low,
             "prior_range": high - low,
+            "direction": CHEMISTRY_CONFIG[chemistry][4],
         }
-        for chemistry in CHEMISTRY_CONFIG
-    }
+        print(f"Loaded MLP: {chemistry}")
+    return models
 
 
 def mlp_inference(model, voltage, time, chemistry):
@@ -164,7 +181,7 @@ def mlp_inference(model, voltage, time, chemistry):
     if len(time) < 2 or time[-1] <= time[0]:
         raise ValueError("Curve has insufficient valid time points")
 
-    capacity, current, v_min, v_max = CHEMISTRY_CONFIG[chemistry]
+    capacity, current, v_min, v_max, _direction = CHEMISTRY_CONFIG[chemistry]
     time = time - time[0]
     t_interp = np.linspace(0, time[-1], 100)
     v_interp = np.interp(t_interp, time, voltage)
@@ -183,17 +200,20 @@ def mlp_inference(model, voltage, time, chemistry):
 
     # Model outputs theta normalized to each chemistry's prior bounds.
     theta = normalized * model["prior_range"] + model["prior_min"]
-    # Use float64 for physical conversion to reduce unnecessary overflow.
-    theta64 = theta.double()
     physical = torch.stack([
-        10.0 ** theta64[j] if flag else theta64[j]
+        10.0 ** theta[j] if flag else theta[j]
         for j, flag in enumerate(model["log_flags"])
     ])
     return normalized.numpy(), physical.numpy()
 
 
 def result_row(cell_id, chemistry, curve_type, model, normalized, physical):
-    row = {"cell_id": cell_id, "chemistry": chemistry, "curve_type": curve_type}
+    row = {
+        "cell_id": cell_id,
+        "chemistry": chemistry,
+        "curve_type": curve_type,
+        "direction": model["direction"],
+    }
     for name, norm, phys in zip(model["param_names"], normalized, physical):
         row[f"{name}_normalized"] = float(norm)
         row[f"{name}_physical"] = float(phys)
@@ -205,7 +225,7 @@ def run_inference_efc0(df, models):
     for cell_id, cell_data in df.groupby("cell_id", sort=False):
         chemistry = get_chemistry(cell_id)
         if chemistry not in models:
-            print(f"Skipping EFC0 {cell_id}: no matching MLP")
+            print(f"Skipping EFC0 {cell_id, chemistry=}: no matching MLP")
             continue
         try:
             normalized, physical = mlp_inference(
@@ -270,9 +290,9 @@ def run_inference_efc50(df, models):
 
 
 if __name__ == "__main__":
-    models = load_combined_mlp()
+    models = load_all_mlps()
     if not models:
-        raise RuntimeError("Combined MLP checkpoint was not loaded")
+        raise RuntimeError("No chemistry-specific MLP checkpoints found")
 
     efc0 = pd.read_csv(DATA_DIR / "all_efc0_curves.csv")
     efc50 = pd.read_csv(DATA_DIR / "all_efc50_curves.csv")
@@ -281,14 +301,15 @@ if __name__ == "__main__":
     print("EFC0 inference completed")
     late = run_inference_efc50(efc50, models)
 
+
     results = pd.concat([early, late], ignore_index=True)
     results = add_derived_features(results)
-
 
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     results.to_csv(OUTPUT, index=False)
     print(f"Saved {len(results)} rows to {OUTPUT}")
+
 
     if not results.empty:
         print(results.groupby(["chemistry", "curve_type"])["cell_id"].nunique())
