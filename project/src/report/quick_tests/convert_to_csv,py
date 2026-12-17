@@ -1,0 +1,11 @@
+import pandas as pd
+from pathlib import Path
+
+root = Path(
+    "/work3/s214728/battery-predictions/"
+    "processed_data/lg_mj1"
+)
+
+for name in ["lg_mj1_all_metadata", "lg_mj1_all_curves"]:
+    df = pd.read_parquet(root / f"{name}.parquet")
+    df.to_csv(root / f"{name}.csv", index=False)
