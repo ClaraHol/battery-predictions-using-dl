@@ -41,7 +41,7 @@ from extract_features_v3_common import (
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 MODEL_ROOT = PROJECT_ROOT / "models" / "SBI_models" / "production"
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "models" / "inference_results" / "nsf_v3_direct"
-DEFAULT_N_POSTERIOR_SAMPLES = 5_000
+DEFAULT_N_POSTERIOR_SAMPLES = 50_000
 
 
 def torch_load_compat(path: Path):
