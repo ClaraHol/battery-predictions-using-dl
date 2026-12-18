@@ -30,7 +30,7 @@ from extract_features_v3_common import (
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 MODEL_ROOT = PROJECT_ROOT / "models" / "SBI_models"
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "models" / "inference_results" / "nsf_original"
-DEFAULT_N_POSTERIOR_SAMPLES = 5_000
+DEFAULT_N_POSTERIOR_SAMPLES = 50_000
 
 
 # Historical settings from generate_simulations.py, also used in validation.
