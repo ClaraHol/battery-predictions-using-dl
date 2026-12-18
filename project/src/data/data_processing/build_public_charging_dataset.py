@@ -133,23 +133,23 @@ def main():
                 print(f"[{cell_id}] ERROR: {e}")
   
     # --- LG-MJ1 (4TU) ---
-    # elt_dir = DATA_ROOT / "lg_mj1"
-    # elt_files = list(elt_dir.glob("**/*.csv"))
-    # print(f"[elt] found {len(elt_files)} files")
+    elt_dir = DATA_ROOT / "lg_mj1"
+    elt_files = list(elt_dir.glob("**/*.csv"))
+    print(f"[elt] found {len(elt_files)} files")
     
-    # for f in elt_files:
-    #     cell_id = f"elt_{f.stem}"
-    #     try:
-    #         temp_C, chrg_c, dchrg_c = parse_lgmj1_filename(f)
-    #         df = parse_lgmj1(f)
-    #         if chrg_c == None:
-    #             meta, efc0, efc50 = process_cell(df, cell_id, "elt", efc_early=EFC_EARLY, efc_late=EFC_LATE)
-    #         else:
-    #             meta, efc0, efc50 = process_cell(df, cell_id, "elt", efc_early=EFC_EARLY, efc_late=EFC_LATE, charge_c_rate_override = chrg_c, discharge_c_rate_override= dchrg_c)
-    #         metadata_rows.append(meta)
-    #         add_charging_curves(efc0, efc50, cell_id, charging_early_frames, charging_late_frames)
-    #     except Exception as e:
-    #         errors.append((cell_id, "elt", str(e), traceback.format_exc()))
+    for f in elt_files:
+        cell_id = f"elt_{f.stem}"
+        try:
+            temp_C, chrg_c, dchrg_c = parse_lgmj1_filename(f)
+            df = parse_lgmj1(f)
+            if chrg_c == None:
+                meta, efc0, efc50 = process_cell(df, cell_id, "elt", efc_early=EFC_EARLY, efc_late=EFC_LATE)
+            else:
+                meta, efc0, efc50 = process_cell(df, cell_id, "elt", efc_early=EFC_EARLY, efc_late=EFC_LATE, charge_c_rate_override = chrg_c, discharge_c_rate_override= dchrg_c)
+            metadata_rows.append(meta)
+            add_charging_curves(efc0, efc50, cell_id, charging_early_frames, charging_late_frames)
+        except Exception as e:
+            errors.append((cell_id, "elt", str(e), traceback.format_exc()))
    
     # --- Samsung-25R (Zhu et al.) ---
     tongji_dir = DATA_ROOT / "samsung_25r"

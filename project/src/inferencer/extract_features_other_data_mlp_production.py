@@ -39,8 +39,8 @@ DATA_DIR = Path("/work3/claho/battery_datasets/processed")
 MODEL_ROOT = PROJECT_ROOT / "models" / "MLP_models" / "production"
 OUTPUT = (
     PROJECT_ROOT
-    / "src"
-    / "models"
+    / "src" 
+    / "inferencer" 
     / "inference_results"
     / "experimental_inference_other_mlp_production.csv"
 )

@@ -22,7 +22,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 DATA_DIR = Path("/work3/claho/battery_datasets/processed")
 MODEL_DIR = PROJECT_ROOT / "models" / "MLP_models"
-OUTPUT = PROJECT_ROOT / "models" / "inference_results" / "experimental_inference_mlp_combined.csv"
+OUTPUT = PROJECT_ROOT / "src" / "inferencer" / "inference_results" / "experimental_inference_mlp_combined.csv"
 DEVICE = torch.device("cpu")
 
 # Chemistry: rated capacity (Ah), reference current (A), voltage limits (V)

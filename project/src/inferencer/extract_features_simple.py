@@ -16,7 +16,10 @@ sys.path.append(str(PROJECT_ROOT))
 
 DATA_DIR = Path("/work3/claho/battery_datasets/processed")
 MODEL_DIR = PROJECT_ROOT / "models" / "SBI_models"
-OUTPUT = PROJECT_ROOT / "models" / "inference_results" / "experimental_inference_sbi.csv"
+OUTPUT = PROJECT_ROOT / "src" / "inferencer" / "inference_results" / "experimental_inference_sbi.csv"
+
+EARLY_DATA_FILE = DATA_DIR / "all_efc0_curves.csv"
+LATE_DATA_FILE = DATA_DIR / "all_efc50_curves.csv"
 
 N_SAMPLES = 5000
 
@@ -340,12 +343,8 @@ if __name__ == "__main__":
     print("loading SBIs")
     models = load_all_SBI()
 
-    efc0 = pd.read_csv(
-        DATA_DIR / "public_charging_curve_early_all.csv"
-    )
-    efc50 = pd.read_csv(
-        DATA_DIR / "public_charging_curve_late_all.csv"
-    )
+    efc0 = pd.read_csv(EARLY_DATA_FILE)
+    efc50 = pd.read_csv(LATE_DATA_FILE)
     print("Attempting inference")
     early = run_inference_efc0(efc0, models, "efc0")
     # print(early_results)

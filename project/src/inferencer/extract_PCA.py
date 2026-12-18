@@ -1,10 +1,8 @@
 from sklearn.decomposition import PCA
 import matplotlib.pyplot as plt
 import pandas as pd
-import random
 from pathlib import Path
 
-import importlib
 import sys
 import numpy as np
 
@@ -14,7 +12,11 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 DATA_DIR = Path("/work3/claho/battery_datasets/processed")
 MODEL_DIR = PROJECT_ROOT / "models" / "MLP_models"
-OUTPUT = MODEL_DIR / "experimental_inference_mlp.csv"
+#OUTPUT = MODEL_DIR / "experimental_inference_mlp.csv"
+OUTPUT = PROJECT_ROOT / "src" / "inferencer" / "inference_results" / "experimental_inference_other_pca_production.csv"
+
+EARLY_DATA_FILE = DATA_DIR / "all_efc0_curves.csv"
+LATE_DATA_FILE = DATA_DIR / "all_efc50_curves.csv"
 
 
 SOURCE_TO_CHEMISTRY = {
@@ -24,13 +26,16 @@ SOURCE_TO_CHEMISTRY = {
     "tum_": "VTC5A",
     "cmu_": "VTC6",
     "elt_": "MJ1",
+    "pa_": "PA",
+    "pbc_": "PBC",
+    "pd_": "PD"
 }
 
 def get_chemistry(cell_id):
     for prefix, chemistry in SOURCE_TO_CHEMISTRY.items():
-        if cell_id.startswith(prefix):
+        if cell_id.lower().startswith(prefix):
             return chemistry
-    raise ValueError(f"Unknown chemistry: {cell_id}")
+    raise ValueError(f"Unknown chemistry: {cell_id}, {prefix}")
 
 def encode_curve(curve, time_col, voltage_col):
     time = curve[time_col].to_numpy(dtype=float)
@@ -58,8 +63,8 @@ def encode_curve(curve, time_col, voltage_col):
 
 
 if __name__ == "__main__":
-    efc0 = pd.read_csv(DATA_DIR / "public_charging_curve_early_all.csv")
-    efc50 = pd.read_csv(DATA_DIR / "public_charging_curve_late_all.csv")
+    efc0 = pd.read_csv(EARLY_DATA_FILE)
+    efc50 = pd.read_csv(LATE_DATA_FILE)
 
     datasets = [
         ("efc0", efc0, "time_s", "early_curve"),
@@ -92,7 +97,7 @@ if __name__ == "__main__":
     print("Encoded shape:", X.shape)
 
     # PCA on the combined EFC0 and EFC50 representations
-    pca = PCA(n_components=11)
+    pca = PCA(n_components=14)
     Z = pca.fit_transform(X)
 
     print("Explained variance:", pca.explained_variance_ratio_)
@@ -101,7 +106,7 @@ if __name__ == "__main__":
     for i in range(Z.shape[1]):
         metadata[f"PC{i+1}"] = Z[:, i]
 
-    OUTPUT = PROJECT_ROOT / "models" / "inference_results" / "experimental_inference_PCA.csv"
+    
     metadata.to_csv(OUTPUT, index=False)
 
 
@@ -125,5 +130,5 @@ if __name__ == "__main__":
     plt.legend(bbox_to_anchor=(1.05, 1), loc="upper left")
     plt.grid(alpha=0.3)
     plt.tight_layout()
-    plt.savefig( PROJECT_ROOT / "models" / "experimental_pca.png", dpi=200)
+    plt.savefig( PROJECT_ROOT / "reports" / "figures" /"experimental_pca.png", dpi=200)
     plt.show()

@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 DATA_ROOT_DL = Path("/work3/claho/battery_datasets/processed/DL_data")
-DATA_ROOT_CLARA = Path("/zhome/07/c/168354/courses/battery-predictions-using-dl/project/src/models/inference_results/")
+DATA_ROOT_CLARA = Path("/zhome/07/c/168354/courses/battery-predictions-using-dl/project/src/inferencer/inference_results/")
 METADATA_ROOT = Path("/work3/claho/battery_datasets/processed")
 
 BASE_FEATURE_COUNT = 14

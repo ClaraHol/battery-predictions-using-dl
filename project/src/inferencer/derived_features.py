@@ -6,7 +6,7 @@ Requires physical estimates for theta_n_init, theta_p_init, eps_s_n, eps_s_p.
 import importlib
 
 import numpy as np
-import pandas as pd
+
 
 FARADAY = 96485.33212  # As/mol
 REQUIRED = (

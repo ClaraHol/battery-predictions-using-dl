@@ -6,7 +6,7 @@ import config
 # =============================================================================
 # Configuration
 # =============================================================================
-INTERPRETER = "nsf"
+INTERPRETER = "pca"
 OUT_DIR, METADATA_ALL, METADATA_CLEANED, FEATURE_FILE = config.get_paths(INTERPRETER)
 
 # =============================================================================
@@ -62,10 +62,12 @@ def load_metadata(
 
 def _physical_columns(df: pd.DataFrame):
     """Physical-feature columns in file order."""
-    if INTERPRETER != "paper":
-        return [c for c in df.columns if "feature" in c]
+    if INTERPRETER == "paper":
+        return [c for c in df.columns if "physical" in c]
+    elif INTERPRETER == "pca":
+        return [c for c in df.columns if "PC" in c]
     else:
-         return [c for c in df.columns if "physical" in c]
+        return [c for c in df.columns if "feature" in c]
 
 def load_feature_data(filename: str = FEATURE_FILE, interpreter: str = INTERPRETER):
     """
