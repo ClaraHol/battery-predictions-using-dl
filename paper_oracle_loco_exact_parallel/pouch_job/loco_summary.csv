@@ -1,2 +1,0 @@
-heldout,alpha_f_sbi,C_f_ope,epsilon_f_ope,l1_ratio,cv_cell_mape,cell_mape,group_mape,group_metric,n_test_cells,n_test_paper_groups,reproduction_control
-POUCH,0.8,1.4,0.2,0.7999999999999999,1.6636512209672738,0.09128645286871812,0.06351251018336462,paper_37_groups,123,37,True

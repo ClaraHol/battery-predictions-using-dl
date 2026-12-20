@@ -12,23 +12,22 @@ import pandas as pd
 ROOT = Path("project/models/report/prediction")
 REGIMES = {"within_chemistry": "Within chemistry", "loocv": "Global LOOCV", "loco": "LOCO"}
 FEATURES = {
-    "mlp_original": "MLP original", "mlp_v3": "MLP V3",
-    "nsf_original": "NSF original", "nsf_v3": "NSF V3",
+    "mlp_original": "RNR Original", "mlp_v3": "RNR Revised",
+    "nsf_original": "NSF Original", "nsf_v3": "NSF Revised",
     "raw100": "Paper embedding", "pca14": "PCA embedding",
     "voltage_duration": "Voltage + duration",
 }
 MODELS = ["OLS", "Ridge", "ElasticNet", "PLS", "SVR", "GP", "RF", "GB"]
 MODEL_LABELS = ["OLS", "Ridge", "Elastic\nNet", "PLS", "SVR", "GP", "RF", "GB"]
 CHEMISTRIES = ["25R", "HG2", "M1A", "MJ1", "PA", "PBC", "PD", "VTC5A", "VTC6"]
-SHORT_LABELS = ["MLP\noriginal", "MLP V3", "NSF\noriginal", "NSF V3",
-                "Paper\nembedding", "PCA", "Voltage +\nduration"]
+SHORT_LABELS = [label.replace(" ", "\n", 1) if label != "Voltage + duration"
+                else "Voltage +\nduration" for label in FEATURES.values()]
 BLUE, ORANGE, GRAY = "#2876a6", "#d27b29", "#777777"
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans", "font.size": 10, "axes.titlesize": 12,
     "axes.labelsize": 10, "xtick.labelsize": 9, "ytick.labelsize": 10,
     "axes.spines.top": False, "axes.spines.right": False,
-    "pdf.fonttype": 42, "ps.fonttype": 42,
     "savefig.facecolor": "white", "figure.facecolor": "white",
 })
 
@@ -40,12 +39,14 @@ def read_results(root, regime, kind, index):
         path = root / f"{kind}_{regime}.csv"
     if not path.exists() and regime == "within_chemistry":
         path = root / f"{kind}_within_chemestry.csv"
-    return pd.read_csv(path).set_index(index, verify_integrity=True)
+    data = pd.read_csv(path).set_index(index)
+    if not data.index.is_unique:
+        raise ValueError(f"Duplicate entries for {index} in {path}")
+    return data
 
 
 def save(fig, out, name):
-    for ext in ["pdf", "png"]:
-        fig.savefig(out / f"{name}.{ext}", dpi=220, bbox_inches="tight", pad_inches=0.1)
+    fig.savefig(out / f"{name}.png", dpi=300, bbox_inches="tight", pad_inches=0.1)
     plt.close(fig)
 
 
@@ -128,9 +129,9 @@ def regression_comparison(summary, out, metric, suffix):
 
 
 def sampling_comparison(summary, out, metric, suffix):
-    """Positive difference = the refined prior worsens the error."""
+    """Positive difference = the revised prior worsens the error."""
     rows = [("mlp", ""), ("mlp", "_conditions"), ("nsf", ""), ("nsf", "_conditions")]
-    labels = ["MLP", "MLP + conditions", "NSF", "NSF + conditions"]
+    labels = ["RNR", "RNR + conditions", "NSF", "NSF + conditions"]
     delta = {}
     for regime in REGIMES:
         s = summary[regime].xs("SVR", level="model")[metric]
@@ -168,7 +169,7 @@ def sampling_comparison(summary, out, metric, suffix):
         ax.set_axisbelow(True)
     left.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), frameon=False,
                 fontsize=9, ncol=2)
-    fig.suptitle("RBF-SVR: V3 minus original  •  negative = improvement", fontsize=11)
+    fig.suptitle("RBF-SVR — Revised minus Original (negative values indicate lower error)", fontsize=11)
     save(fig, out, "sampling_strategy_comparison"+suffix)
 
 

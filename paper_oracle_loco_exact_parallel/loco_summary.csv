@@ -1,8 +1,0 @@
-heldout,alpha_f_sbi,C_f_ope,epsilon_f_ope,l1_ratio,cv_cell_mape,cell_mape,group_mape,group_metric,n_test_cells,n_test_paper_groups,reproduction_control,n_test_condition_groups,n_raw_training_clusters,n_retained_training_clusters
-POUCH,0.8,1.4,0.2,0.7999999999999999,1.6636512209672738,0.09128645286871812,0.06351251018336462,paper_37_groups,123,37.0,True,,,
-25R,0.8,1.1,0.2,0.7999999999999999,0.6384961321441295,4.214424487956513,4.211380311297774,operating_condition_clusters,9,,False,3.0,93.0,11.0
-HG2,1.1,1.0,0.1,0.4,0.744020577042205,6.0329859965586365,6.116155951577718,operating_condition_clusters,29,,False,4.0,96.0,8.0
-M1A,1.1,1.4,0.2,0.4,0.6017867327551241,1.010130712321748,0.7242348914213038,operating_condition_clusters,30,,False,4.0,96.0,8.0
-MJ1,1.0,0.9,0.1,0.6,0.7659533667279438,0.3606941684553856,0.2155318584031429,operating_condition_clusters,15,,False,7.0,93.0,11.0
-VTC5A,0.9,0.9,0.1,0.4,0.7121052081258881,1.2033488512299853,1.0521088145516146,operating_condition_clusters,96,,False,56.0,25.0,7.0
-VTC6,0.8,1.4,0.2,0.7999999999999999,0.6690027282668448,2.0632161331716485,2.1535941615514607,operating_condition_clusters,21,,False,6.0,96.0,11.0

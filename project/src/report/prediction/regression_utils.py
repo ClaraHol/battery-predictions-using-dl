@@ -21,15 +21,17 @@ MODELS = ("OLS", "Ridge", "ElasticNet", "PLS", "SVR", "GP", "RF", "GB")
 
 
 def grid(model, p, min_train):
-    """Fixed small grids; PLS candidates must fit every inner training split."""
+    """Fixed grids; PLS candidates must fit every inner training split."""
     grids = {
         "OLS": [{}],
         "Ridge": [{"alpha": a} for a in (0.1, 10, 100)],
         "ElasticNet": [{"alpha": a, "l1_ratio": 0.5} for a in (1, 10, 100)],
         "PLS": [{"n_components": k} for k in (1, 3, 6)
                 if k <= min(p, min_train - 1)],
-        "SVR": [{"C": c, "gamma": g / p, "epsilon": 10}
-                for c in (100, 1000) for g in (0.1, 1)],
+        "SVR": [{"C": c, "gamma": g / p, "epsilon": eps}
+                for c in (10, 100, 1000, 10000)
+                for g in (0.01, 0.1, 1, 10)
+                for eps in (0.1, 0.2, 1, 10, 50, 100, 200)],
         "GP": [{"alpha": a, "length_scale": np.sqrt(p) * g}
                for a in (0.01, 0.1) for g in (1, 2)],
         "RF": [{"max_depth": d, "n_estimators": 32, "min_samples_leaf": 1}
