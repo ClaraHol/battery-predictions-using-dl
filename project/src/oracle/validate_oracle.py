@@ -10,8 +10,7 @@ from sklearn import linear_model
 from sklearn.feature_selection import SelectKBest, mutual_info_regression
 
 from data_loaders import  load_leave_one_dataset_out, INTERPRETER
-from paper_accurate_oracle import train_oracle, fit_paper_feature_scaler, apply_paper_feature_scaler, select_and_zero_features
-import config
+from oracle import train_oracle, fit_paper_feature_scaler, apply_paper_feature_scaler, select_and_zero_features
 import matplotlib.pyplot as plt
 
 from joblib import Parallel, delayed, parallel_config
@@ -19,18 +18,23 @@ import contextlib
 import io
 import optuna
 import warnings
+import faulthandler
+faulthandler.enable()
 
 
 
-
-
-#optuna.logging.set_verbosity(optuna.logging.ERROR)
+optuna.logging.set_verbosity(optuna.logging.ERROR)
 
 # =============================================================================
 # Configuration
 # =============================================================================
-
+import config
 OUT_DIR, METADATA_ALL, METADATA_CLEANED, FEATURE_FILE = config.get_paths(INTERPRETER)
+
+
+# =============================================================================
+# K-nearest neighboors analysis of feature space
+# =============================================================================
 
 def knn_analysis(group1, group2, group1_features, group2_features):
 
@@ -80,7 +84,11 @@ def knn_analysis(group1, group2, group1_features, group2_features):
     print(group2[["cell_id", "cycle_life", "prediction", "loss"]].sort_values("loss", ascending=False))
     return 
 
-def loo_elasticnet_validation(
+
+# =============================================================================
+# Leave one out validation
+# =============================================================================
+def loo_elastic_net_validation(
     data_train,
     feature_columns,
     alpha_sbi=config.ALPHA_SBI,
@@ -278,161 +286,6 @@ def loo_elasticnet_validation(
 
     return results, group_results
 
-def matched_condition_mean_baseline(data_train, data_test, min_train_cells=7):
-    """
-    Baseline:
-      1. Keep training groups with >= min_train_cells.
-      2. Compute mean lifetime of each training group.
-      3. Match test groups by (temp, charge rate, discharge rate).
-      4. If several training groups share the condition, average their
-         group means equally.
-      5. Predict every test cell at that condition with this mean.
-
-    Test groups with no exact operating-condition match are not predicted.
-    """
-
-    match_cols = ["temp", "Chrg-rate", "Dchrg-rate"]
-
-    # ---------------------------------------------------------
-    # Same >=7 group requirement as the oracle
-    # ---------------------------------------------------------
-    group_sizes = data_train.groupby("group_id").size()
-    keep_groups = group_sizes[group_sizes >= min_train_cells].index
-    train = data_train[data_train["group_id"].isin(keep_groups)].copy()
-
-    print(
-        f"After min-{min_train_cells} filtering: "
-        f"{len(train)} memberships / "
-        f"{train['group_id'].nunique()} groups"
-    )
-
-    # ---------------------------------------------------------
-    # Mean lifetime for EACH released training group
-    # ---------------------------------------------------------
-    train_group_means = (
-        train
-        .groupby(["group_id"] + match_cols, as_index=False)
-        .agg(train_group_mean=("cycle_life", "mean"), n_train_cells=("cycle_life", "size"))
-    )
-
-    # ---------------------------------------------------------
-    # Several released groups can occupy the same operating
-    # condition. Average their group means equally.
-    # ---------------------------------------------------------
-    condition_lookup = (
-        train_group_means
-        .groupby(match_cols, as_index=False)
-        .agg(
-            prediction=("train_group_mean", "mean"),
-            n_matching_train_groups=("group_id", "nunique"),
-            n_matching_train_cells=("n_train_cells", "sum"),
-        )
-    )
-
-    # ---------------------------------------------------------
-    # Match held-out cells to a training operating condition
-    # ---------------------------------------------------------
-    df_eval = data_test.merge(condition_lookup, on=match_cols, how="left")
-    df_eval["matched"] = df_eval["prediction"].notna()
-
-    matched = df_eval[df_eval["matched"]].copy()
-    unmatched = df_eval[~df_eval["matched"]].copy()
-
-    # ---------------------------------------------------------
-    # Coverage
-    # ---------------------------------------------------------
-    n_cells_total = len(df_eval)
-    n_cells_matched = len(matched)
-
-    n_groups_total = df_eval["group_id"].nunique()
-    n_groups_matched = matched["group_id"].nunique()
-
-    cell_coverage = 100 * n_cells_matched / n_cells_total if n_cells_total else np.nan
-
-    group_coverage = (
-        100 * n_groups_matched / n_groups_total
-        if n_groups_total
-        else np.nan
-    )
-
-    # ---------------------------------------------------------
-    # Nothing to evaluate if no condition overlaps
-    # ---------------------------------------------------------
-    if matched.empty:
-        print("\nNo exact training/test operating-condition matches.")
-
-        return {
-            "cell_mape": np.nan,
-            "group_mape": np.nan,
-            "cell_coverage_percent": cell_coverage,
-            "group_coverage_percent": group_coverage,
-            "predictions": matched,
-            "group_results": pd.DataFrame(),
-            "unmatched": unmatched,
-            "train_group_means": train_group_means,
-        }
-
-    # ---------------------------------------------------------
-    # Cell-level error
-    # ---------------------------------------------------------
-    matched["ape_percent"] = 100 * np.abs(matched["cycle_life"] - matched["prediction"]) / matched["cycle_life"]
-
-
-    cell_mape = matched["ape_percent"].mean()
-
-    # ---------------------------------------------------------
-    # Test-group error
-    #
-    # Same idea as paper group MAPE:
-    # error between mean true lifetime and mean prediction
-    # ---------------------------------------------------------
-    group_results = (
-        matched
-        .groupby("group_id", as_index=False)
-        .agg(
-            n_test_cells=("cell_id", "size"),
-            true_mean=("cycle_life", "mean"),
-            predicted_mean=("prediction", "mean"),
-            temp=("temp", "first"),
-            charge_rate=("Chrg-rate", "first"),
-            discharge_rate=("Dchrg-rate", "first"),
-            n_matching_train_groups=("n_matching_train_groups", "first"),
-            n_matching_train_cells=("n_matching_train_cells", "first"),
-        )
-    )
-
-    group_results["group_ape_percent"] = 100 * np.abs(group_results["true_mean"] - group_results["predicted_mean"]) / group_results["true_mean"]
-    group_mape = group_results["group_ape_percent"].mean()
-
-
-    # ---------------------------------------------------------
-    # Print useful summary
-    # ---------------------------------------------------------
-    print("\nMatched-condition mean baseline")
-    print(f"Cell coverage: {n_cells_matched}/{n_cells_total} ({cell_coverage:.1f}%)")
-    print(f"Group coverage: {n_groups_matched}/{n_groups_total} ({group_coverage:.1f}%)")
-
-    print(f"Cell MAPE:  {cell_mape:.2f}%")
-    print(f"Group MAPE: {group_mape:.2f}%")
-
-    print("\nMatched test groups:")
-    print(group_results.to_string(index=False, float_format=lambda x: f"{x:.2f}"))
-
-    if len(unmatched):
-        print("\nUnmatched operating conditions:")
-        print(unmatched[match_cols].drop_duplicates().sort_values(match_cols).to_string(index=False))
-
-    return {
-        "cell_mape": cell_mape,
-        "group_mape": group_mape,
-        "cell_coverage_percent": cell_coverage,
-        "group_coverage_percent": group_coverage,
-        "predictions": matched,
-        "group_results": group_results,
-        "unmatched": unmatched,
-        "train_group_means": train_group_means,
-    }
-
 def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
 
 
@@ -458,25 +311,16 @@ def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
 
         print("\nTraining composition:")
         print(data_train["source_dataset"].value_counts().sort_index())
-        print(
-            f"\nTraining memberships before min-7 filter: "
-            f"{len(data_train)}"
-        )
+        print(f"\nTraining memberships before min-7 filter: {len(data_train)}")
         print(f"Test memberships: {len(data_test)}")
-        print(
-            f"Test groups: "
-            f"{data_test[evaluation_group].nunique()}"
-        )
+        print(f"Test groups: {data_test[evaluation_group].nunique()}")
 
         # =====================================================
         # INNER 5-FOLD HYPERPARAMETER SEARCH
         # =====================================================
         if optimize_hyperparameters:
 
-            print(
-                "\nRunning paper-style 5-fold "
-                "hyperparameter optimization..."
-            )
+            print("\nRunning paper-style 5-fold hyperparameter optimization...")
 
             (
                 best_params,
@@ -493,10 +337,7 @@ def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
             print("\nBest hyperparameters:")
             print(f"  alpha_sbi       = {best_params['alpha_sbi']}")
             print(f"  C_svr           = {best_params['C_svr']}")
-            print(
-                f"  epsilon_f_ope   = "
-                f"{best_params['epsilon_f_ope']}"
-            )
+            print(f"  epsilon_f_ope   = {best_params['epsilon_f_ope']}")
             print(f"  l1_ratio        = {best_params['l1_ratio']}")
             print(f"  5-fold cell MAPE = {best_cv_mape:.2f}%")
 
@@ -545,11 +386,7 @@ def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
             "group_mape_percent": group_mape,
         }
 
-        print(
-            f"\n{dataset}: "
-            f"cell MAPE={cell_mape:.2f}%, "
-            f"group MAPE={group_mape:.2f}%"
-        )
+        print(f"\n{dataset}: cell MAPE={cell_mape:.2f}%, group MAPE={group_mape:.2f}%")
 
     return {
         "dataset": dataset,
@@ -560,9 +397,7 @@ def _leave_one_dataset_out_worker(dataset, optimize_hyperparameters, n_trials):
     }
 
 def leave_one_dataset_out_all(optimize_hyperparameters=True, n_trials=192, n_jobs=6):
-
-
-
+    print(f"============================= Using interpreter {INTERPRETER} =============================")
 
     if INTERPRETER == "paper":
         datasets = [
@@ -576,6 +411,7 @@ def leave_one_dataset_out_all(optimize_hyperparameters=True, n_trials=192, n_job
     else:
         datasets = [
             "cmu",
+            "elt",
             "snl_lfp",
             "snl_nmc",
             "tongji",
@@ -615,16 +451,109 @@ def leave_one_dataset_out_all(optimize_hyperparameters=True, n_trials=192, n_job
     print("NESTED LEAVE-ONE-DATASET-OUT RESULTS")
     print("=" * 80)
 
-    print(
-        results.to_string(
-            index=False,
-            float_format=lambda x: f"{x:.2f}",
-        )
-    )
+    print(results.to_string(index=False, float_format=lambda x: f"{x:.2f}"))
     results.to_csv(f"project/reports/oracle_results/{INTERPRETER}.csv")
 
     return results, predictions, studies
 
+# =============================================================================
+# Prediction using only conditions
+# =============================================================================
+
+def matched_condition_mean_baseline(data_train, data_test, min_train_cells=7):
+    """
+    Baseline:
+      1. Keep training groups with >= min_train_cells.
+      2. Compute mean lifetime of each training group.
+      3. Match test groups by (temp, charge rate, discharge rate).
+      4. If several training groups share the condition, average their
+         group means equally.
+      5. Predict every test cell at that condition with this mean.
+
+    Test groups with no exact operating-condition match are not predicted.
+    """
+
+    match_cols = ["temp", "Chrg-rate", "Dchrg-rate"]
+
+    # Same >=7 group requirement as the oracle
+    group_sizes = data_train.groupby("group_id").size()
+    keep_groups = group_sizes[group_sizes >= min_train_cells].index
+    train = data_train[data_train["group_id"].isin(keep_groups)].copy()
+
+    print(f"After min-{min_train_cells} filtering: {len(train)} memberships / {train['group_id'].nunique()} groups")
+
+    # Mean lifetime for EACH released training group
+    train_group_means = train.groupby(["group_id"] + match_cols, as_index=False).agg(train_group_mean=("cycle_life", "mean"), n_train_cells=("cycle_life", "size"))
+
+    # Several released groups can occupy the same operating condition. Average their group means equally.
+    condition_lookup = (
+        train_group_means
+        .groupby(match_cols, as_index=False)
+        .agg(prediction=("train_group_mean", "mean"), n_matching_train_groups=("group_id", "nunique"), n_matching_train_cells=("n_train_cells", "sum"))
+    )
+
+    # Match held-out cells to a training operating condition
+    df_eval = data_test.merge(condition_lookup, on=match_cols, how="left")
+    df_eval["matched"] = df_eval["prediction"].notna()
+
+    matched = df_eval[df_eval["matched"]].copy()
+    unmatched = df_eval[~df_eval["matched"]].copy()
+
+    # Coverage
+    n_cells_total = len(df_eval)
+    n_cells_matched = len(matched)
+
+    n_groups_total = df_eval["group_id"].nunique()
+    n_groups_matched = matched["group_id"].nunique()
+
+    cell_coverage = 100 * n_cells_matched / n_cells_total if n_cells_total else np.nan
+    group_coverage = 100 * n_groups_matched / n_groups_total if n_groups_total else np.nan
+    
+    # Nothing to evaluate if no condition overlaps
+    if matched.empty:
+        print("\nNo exact training/test operating-condition matches.")
+        return {"cell_mape": np.nan, "group_mape": np.nan, "cell_coverage_percent": cell_coverage, "group_coverage_percent": group_coverage, "predictions": matched, "group_results": pd.DataFrame(), "unmatched": unmatched, "train_group_means": train_group_means}
+
+    # Cell-level error
+    matched["ape_percent"] = 100 * np.abs(matched["cycle_life"] - matched["prediction"]) / matched["cycle_life"]
+    cell_mape = matched["ape_percent"].mean()
+
+    # Test-group error
+    group_results = (
+        matched
+        .groupby("group_id", as_index=False)
+        .agg(
+            n_test_cells=("cell_id", "size"),
+            true_mean=("cycle_life", "mean"),
+            predicted_mean=("prediction", "mean"),
+            temp=("temp", "first"),
+            charge_rate=("Chrg-rate", "first"),
+            discharge_rate=("Dchrg-rate", "first"),
+            n_matching_train_groups=("n_matching_train_groups", "first"),
+            n_matching_train_cells=("n_matching_train_cells", "first"),
+        )
+    )
+
+    group_results["group_ape_percent"] = 100 * np.abs(group_results["true_mean"] - group_results["predicted_mean"]) / group_results["true_mean"]
+    group_mape = group_results["group_ape_percent"].mean()
+
+
+    # Print useful summary
+    print("\nMatched-condition mean baseline")
+    print(f"Cell coverage: {n_cells_matched}/{n_cells_total} ({cell_coverage:.1f}%)")
+    print(f"Group coverage: {n_groups_matched}/{n_groups_total} ({group_coverage:.1f}%)")
+
+    print(f"Cell MAPE:  {cell_mape:.2f}%")
+    print(f"Group MAPE: {group_mape:.2f}%")
+
+    print("\nMatched test groups:")
+    print(group_results.to_string(index=False, float_format=lambda x: f"{x:.2f}"))
+
+    if len(unmatched):
+        print("\nUnmatched operating conditions:")
+        print(unmatched[match_cols].drop_duplicates().sort_values(match_cols).to_string(index=False))
+
+    return {"cell_mape": cell_mape, "group_mape": group_mape, "cell_coverage_percent": cell_coverage, "group_coverage_percent": group_coverage, "predictions": matched, "group_results": group_results, "unmatched": unmatched, "train_group_means": train_group_means}
 
 
 # =============================================================================
@@ -737,7 +666,6 @@ def paper_5fold_cv_score(
         fold_mapes.append(cell_mape)
 
     return float(np.mean(fold_mapes))
-
 def optimize_oracle_hyperparameters(
     data_train,
     feature_columns,
@@ -832,7 +760,6 @@ def optimize_oracle_hyperparameters(
 # =============================================================================
 def _k_value(n_features: int):
     return (10 if n_features > 10 else 5 if n_features > 6 else 3 if n_features > 3 else 1)
-
 def select_and_zero_features_with_mask(
     X,
     y,

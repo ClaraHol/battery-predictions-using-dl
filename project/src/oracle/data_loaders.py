@@ -6,7 +6,7 @@ import config
 # =============================================================================
 # Configuration
 # =============================================================================
-INTERPRETER = "pca"
+INTERPRETER = "nsf"
 OUT_DIR, METADATA_ALL, METADATA_CLEANED, FEATURE_FILE = config.get_paths(INTERPRETER)
 
 # =============================================================================

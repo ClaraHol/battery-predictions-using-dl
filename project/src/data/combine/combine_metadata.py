@@ -52,16 +52,3 @@ df_all.to_csv(ROOT / "metadata_combined.csv")
 df_all=df_all[df_all["source_dataset"]!="pouch_test"]
 df_all.to_csv(ROOT / "metadata_cleaned.csv")
 
-
-# Remove all clusters in public that have less than MIN_CLUSTER_SIZE cells 
-#df_public["model_group_id"] = df_public.groupby(["operational_cluster"]).ngroup()
-#df_public = df_public[df_public.groupby("model_group_id")["cell_id"].transform("size") >= MIN_CLUSTER_SIZE].copy() 
-
-# Compare number of surviving cells
-df_paper = pd.read_csv(ROOT /"DL_data/oracle_train84_plus_pouch123_metadata(1).csv")
-print(len(df_paper[df_paper["survives_min7"]==True]))
-print(len(df_public))
-
-print(df_public["operational_cluster"].unique())
-print(df_paper[df_paper["survives_min7"]==True]["operational_cluster"].unique())
-

@@ -32,11 +32,11 @@ from src.data.data_processing2.extract_features_v3_common import add_derived_fea
 
 
 DATA_DIR = Path("/work3/claho/battery_datasets/processed")
-MODEL_ROOT = PROJECT_ROOT / "src" / "inferencer" / "SBI_models" / "production"
+MODEL_ROOT = PROJECT_ROOT / "models" / "SBI_models" / "production"
 OUTPUT = (
     PROJECT_ROOT
     / "src"
-    / "models"
+    / "inferencer"
     / "inference_results"
     / "experimental_inference_other_nsf_production.csv"
 )
