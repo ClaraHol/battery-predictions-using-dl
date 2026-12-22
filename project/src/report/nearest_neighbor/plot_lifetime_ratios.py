@@ -18,10 +18,16 @@ PROJECT = Path("/zhome/e3/5/167986/Desktop/battery-predictions-using-dl/project"
 ROOT = PROJECT / "models/report/nearest_neighbors"
 MODELS = {
     "mlp_original": "Original RNR",
-    "mlp_v3": "Refined RNR",
+    "mlp_v3": "Revised RNR",
     "nsf_original": "Original NSF",
-    "nsf_v3": "Refined NSF",
+    "nsf_v3": "Revised NSF",
     "pca14": "PCA embedding",
+}
+# Colours refer to the query cell, independent of neighbour identity.
+COLOURS = {
+    "25R": "#1565bc", "HG2": "#e47708", "M1A": "#008663",
+    "MJ1": "#c42946", "VTC5A": "#7f4eb5", "VTC6": "#73432d",
+    "PA": "#ce559e", "PBC": "#019dbd", "PD": "#a99800",
 }
 KEY = ["representation", "cell_id"]
 
@@ -61,16 +67,19 @@ def cell_averages(path, k):
     # gap_log = |log10(L_cell) - log10(L_neighbour)|, so this gives the
     # geometric mean of max(L_cell, L_neighbour) / min(L_cell, L_neighbour).
     df["lifetime_ratio"] = 10 ** df.mean_log_gap
+    df["chemistry"] = df.cell_id.map(mapping)
+    if not df.chemistry.isin(COLOURS).all():
+        raise ValueError("Missing or unknown chemistry. Check pairs.csv.gz and COLOURS.")
     return df
 
 
 def draw(df, key, k, out, xmax, ymax):
     ink, muted = "#172f46", "#465d70"
-    fig, ax = plt.subplots(figsize=(8, 5.45))
-    fig.subplots_adjust(left=.11, right=.97, top=.80, bottom=.14)
-    fig.text(.055, .917, f"{MODELS[key]}  ·  {k} nearest cells from other chemistries",
+    fig, ax = plt.subplots(figsize=(8, 6.3))
+    fig.subplots_adjust(left=.11, right=.97, top=.83, bottom=.24)
+    fig.text(.055, .935, f"{MODELS[key]}  ·  {k} nearest cells from other chemistries",
              color=ink, fontsize=15, weight="bold")
-    fig.text(.055, .852, f"{len(df)} cells   ·   Equal weights   ·   Operating conditions included",
+    fig.text(.055, .875, f"{len(df)} cells   ·   Equal weights   ·   Operating conditions included",
              color=muted, fontsize=10)
     ax.set_axisbelow(True)
     ax.grid(color="#e1e7eb", lw=.65)
@@ -83,8 +92,14 @@ def draw(df, key, k, out, xmax, ymax):
     ax.set_yticks([1, 2, *range(4, int(ymax) + 1, 2)])
     ax.set_xlabel("Mean feature distance", labelpad=8, color=ink, fontsize=11)
     ax.set_ylabel("Lifetime ratio (geometric mean)", labelpad=9, color=ink, fontsize=11)
-    ax.scatter(df.mean_distance, df.lifetime_ratio, s=26, color="#1967ad",
-               alpha=.7, edgecolors="white", linewidths=.35)
+    for chemistry, colour in COLOURS.items():
+        cells = df[df.chemistry == chemistry]
+        if not cells.empty:
+            ax.scatter(cells.mean_distance, cells.lifetime_ratio, s=30, color=colour,
+                       label=chemistry, alpha=.84, edgecolors="white", linewidths=.4)
+    fig.legend(loc="lower center", ncol=9, frameon=False, fontsize=9,
+               handlelength=1, handletextpad=.3, columnspacing=1.2,
+               title="Query cell chemistry", title_fontsize=10, labelcolor=ink)
     fig.savefig(out / f"{key}_lifetime_ratio_{k}.png", dpi=300, facecolor="white")
     plt.close(fig)
 

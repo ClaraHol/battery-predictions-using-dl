@@ -1,0 +1,17 @@
+npy_row,candidate_cell,candidate_file,temperature_C,charge_C,discharge_C,npy_lifetime_EFC,n_npy_in_condition,n_raw_in_condition,match_status
+0,78,Cycl_T25_SOC10-90_Dch0.5C_Ch0.5C_Vito_Cell78_AllData.csv,25.0,0.5,0.5,996.81709940573,2,2,ambiguous
+0,79,Cycl_T25_SOC10-90_Dch0.5C_Ch0.5C_Vito_Cell79_AllData.csv,25.0,0.5,0.5,996.81709940573,2,2,ambiguous
+1,78,Cycl_T25_SOC10-90_Dch0.5C_Ch0.5C_Vito_Cell78_AllData.csv,25.0,0.5,0.5,961.099113304777,2,2,ambiguous
+1,79,Cycl_T25_SOC10-90_Dch0.5C_Ch0.5C_Vito_Cell79_AllData.csv,25.0,0.5,0.5,961.099113304777,2,2,ambiguous
+8,82,Cycl_T25_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell82_AllData.csv,25.0,0.5,1.5,729.648626789661,3,2,ambiguous
+8,83,Cycl_T25_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell83_AllData.csv,25.0,0.5,1.5,729.648626789661,3,2,ambiguous
+9,82,Cycl_T25_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell82_AllData.csv,25.0,0.5,1.5,797.99808324218,3,2,ambiguous
+9,83,Cycl_T25_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell83_AllData.csv,25.0,0.5,1.5,797.99808324218,3,2,ambiguous
+10,82,Cycl_T25_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell82_AllData.csv,25.0,0.5,1.5,849.438994268349,3,2,ambiguous
+10,83,Cycl_T25_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell83_AllData.csv,25.0,0.5,1.5,849.438994268349,3,2,ambiguous
+6,64,Cycl_T45_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell64_AllData.csv,45.0,0.5,1.5,1355.7557,3,2,ambiguous
+6,65,Cycl_T45_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell65_AllData.csv,45.0,0.5,1.5,1355.7557,3,2,ambiguous
+12,64,Cycl_T45_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell64_AllData.csv,45.0,0.5,1.5,684.75599834649,3,2,ambiguous
+12,65,Cycl_T45_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell65_AllData.csv,45.0,0.5,1.5,684.75599834649,3,2,ambiguous
+14,64,Cycl_T45_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell64_AllData.csv,45.0,0.5,1.5,733.740894083009,3,2,ambiguous
+14,65,Cycl_T45_SOC10-90_Dch1.5C_Ch0.5C_Vito_Cell65_AllData.csv,45.0,0.5,1.5,733.740894083009,3,2,ambiguous
